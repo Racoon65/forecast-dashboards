@@ -81,6 +81,11 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 th { color: var(--mut); font-weight: 600; }
 td.l, th.l { text-align: left; }
+.scroll { max-height: 70vh; overflow: auto; }
+.scroll thead th { position: sticky; top: 0; z-index: 1; background: #15202b; }
+.scroll th:first-child, .scroll td:first-child { position: sticky; left: 0; z-index: 2; background: #0e1720; box-shadow: 1px 0 0 var(--line), 6px 0 8px -6px rgba(0,0,0,.6); }
+.scroll thead th:first-child { z-index: 3; background: #15202b; }
+.scroll tbody tr:hover td { background: #1b2a39; }
 .foot { border-top: 1px solid var(--line); padding-top: 14px; font-size: 12px; color: var(--mut); line-height: 1.6; }
 .foot p { margin: 0 0 6px; max-width: 95ch; }
 .err { color: var(--haz); }
