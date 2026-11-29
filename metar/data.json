@@ -2,7 +2,7 @@
 "station": "UZTT",
 "name": "Ташкент, международный аэропорт",
 "source": "aviationweather.gov (NOAA)",
-"updated": "2026-11-29T06:09:34Z",
+"updated": "2026-11-29T06:34:38Z",
 "obs": [
 {
 "t": "2026-11-27T04:30:00Z",
@@ -403,6 +403,10 @@
 {
 "t": "2026-11-29T06:00:00Z",
 "raw": "METAR UZTT 290600Z 00000KT 7000 NSC 10/04 Q1023 NOSIG"
+},
+{
+"t": "2026-11-29T06:30:00Z",
+"raw": "METAR UZTT 290630Z 00000KT 7000 NSC 10/04 Q1023 NOSIG"
 }
 ]
 }
