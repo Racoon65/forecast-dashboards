@@ -61,6 +61,14 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .tile .v { font-size: 26px; font-weight: 600; white-space: nowrap; display: flex; align-items: center; gap: 8px; text-shadow: 0 2px 6px rgba(0,0,0,.45); }
 .tile .v small { font-size: 13px; font-weight: 400; color: var(--mut); }
 .tile .x { color: var(--mut); font-size: 12px; }
+.chg { margin-top: auto; padding-top: 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12.5px; }
+.tile .chg { border-top: 1px dashed rgba(255,255,255,.08); margin-top: auto; }
+.tile { justify-content: flex-start; }
+.chg em { font-style: normal; color: var(--mut); }
+.chg .up, .chg .down, .chg .flat { font-weight: 600; white-space: nowrap; }
+.chg .up { color: #ef9f7e; } .chg .down { color: #7ec3ec; } .chg .flat { color: #b8c2cc; font-weight: 500; }
+.chg .m { color: var(--mut); white-space: nowrap; }
+.chg.in { display: inline-flex; padding: 0; margin: 0; font-size: 14px; }
 .btn { font: inherit; font-size: 13px; padding: 6px 12px; min-height: 34px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
 .btn:hover { border-color: #4a5e72; }
 .notes { margin: 0; padding-left: 1.2em; color: var(--mut); line-height: 1.5; display: flex; flex-direction: column; gap: 4px; max-width: 90ch; }
@@ -403,25 +411,43 @@ function render() {
   renderSun();
   $('temp').innerHTML = esc(f0(o.temp)) + '<small> °C</small>';
   $('wx').textContent = o.wx.length ? o.wx.map(wxText).join(', ') : (o.cavok ? L.cavok : L.clear);
-  $('feel').textContent = o.feel != null && Math.round(o.feel) !== o.temp ? L.feel + ' ' + f0(o.feel) + ' °C' : '';
-  const old = OBS.filter((x) => +x.t <= +o.t - 3 * 3600e3 + 60e3).pop();
-  const dl = (a, b, f) => a != null && b != null ? (a - b > 0 ? '+' : '') + f(a - b) : null;
+  const ago = (h) => OBS.filter((x) => Math.abs(+x.t - (+o.t - h * 3600e3)) <= 6 * 60e3).pop() || null;
+  const p1 = ago(1), p3 = ago(3);
+  const H1 = lang === 'ru' ? 'за 1 ч' : '1 h change', H3 = lang === 'ru' ? 'за 3 ч' : '3 h';
+  const same = lang === 'ru' ? 'без изменений' : 'no change', nod = lang === 'ru' ? 'нет данных' : 'no data';
+  /* бейдж изменения: d — разность, u — единица, f — формат */
+  const chg = (d, u, f) => {
+    if (d == null || !isFinite(d)) return `<span class="flat">${esc(nod)}</span>`;
+    const r = +(f || f0)(d);
+    if (!r) return `<span class="flat">${esc(same)}</span>`;
+    return `<span class="${r > 0 ? 'up' : 'down'}">${r > 0 ? '▲' : '▼'} ${esc((r > 0 ? '+' : '−') + (f || f0)(Math.abs(d)) + ' ' + u)}</span>`;
+  };
+  const df = (k, a = p1) => a && o[k] != null && a[k] != null ? o[k] - a[k] : null;
+  const row = (inner, extra) => `<span class="chg"><em>${esc(H1)}</em>${inner}${extra ? `<span class="m">${extra}</span>` : ''}</span>`;
   const tiles = [];
   const wv = o.wvar ? (L.from + ' ' + o.wvar[0] + '° ' + L.to + ' ' + o.wvar[1] + '°') : '';
+  const wdirOld = p1 && p1.wspd && !p1.vrb && p1.wdir != null && o.wdir != null && dir16(p1.wdir) !== dir16(o.wdir) ? esc((lang === 'ru' ? 'было ' : 'was ') + dir16(p1.wdir)) : '';
   tiles.push(['wind', L.wind, (o.wspd && !o.vrb ? arrow(o.wdir, 22, 'var(--acc)') : '') + esc(o.wspd === 0 ? L.calm : f0(o.wspd)) + (o.wspd ? '<small>' + L.ms + '</small>' : ''),
-    o.wspd ? (o.vrb ? L.vrb : dir16(o.wdir) + ' ' + o.wdir + '°') + (o.wgst ? ', ' + L.gust + ' ' + f0(o.wgst) + ' ' + L.ms : '') + (wv ? '; ' + wv : '') : '']);
-  tiles.push(['vis', L.vis, esc(o.vis == null ? '—' : o.vis >= 10000 ? '≥ 10' : o.vis >= 1000 ? f1(o.vis / 1000) : f0(o.vis)) + '<small>' + (o.vis != null && o.vis < 1000 ? L.m : L.km) + '</small>', o.visMin ? L.less + ' ' + visTxt(o.visMin) : '']);
-  tiles.push(['cloud', L.cloud, esc(o.cavok ? 'CAVOK' : o.clouds.length ? o.clouds.map((c) => c.c).join(' ') : o.vv != null || o.raw.includes('VV') ? 'VV' : o.sky || '—'), cloudTxt(o)]);
-  const dq = dl(o.qnh, old && old.qnh, f0);
-  tiles.push(['press', L.press, esc(f0(o.qnh)) + '<small>' + L.hpa + '</small>', dq != null ? dq + ' ' + L.hpa + ' ' + L.delta : '']);
-  tiles.push(['rh', L.rh, esc(f0(o.rh)) + '<small>%</small>', '']);
-  const dt = dl(o.temp, old && old.temp, f0);
-  tiles.push(['td', L.td, esc(f0(o.dewp)) + '<small>°C</small>', dt != null ? 'T ' + dt + ' °C ' + L.delta : '']);
+    o.wspd ? (o.vrb ? L.vrb : dir16(o.wdir) + ' ' + o.wdir + '°') + (o.wgst ? ', ' + L.gust + ' ' + f0(o.wgst) + ' ' + L.ms : '') + (wv ? '; ' + wv : '') : '',
+    row(chg(df('wspd'), L.ms), wdirOld)]);
+  const visD = p1 && o.vis != null && p1.vis != null ? (Math.min(o.vis, 10000) - Math.min(p1.vis, 10000)) / 1000 : null;
+  tiles.push(['vis', L.vis, esc(o.vis == null ? '—' : o.vis >= 10000 ? '≥ 10' : o.vis >= 1000 ? f1(o.vis / 1000) : f0(o.vis)) + '<small>' + (o.vis != null && o.vis < 1000 ? L.m : L.km) + '</small>', o.visMin ? L.less + ' ' + visTxt(o.visMin) : '',
+    row(chg(visD, L.km, Math.abs(visD || 0) < 1 ? f1 : f0))]);
+  const cl = (x) => cloudTxt(x);
+  tiles.push(['cloud', L.cloud, esc(o.cavok ? 'CAVOK' : o.clouds.length ? o.clouds.map((c) => c.c).join(' ') : o.vv != null || o.raw.includes('VV') ? 'VV' : o.sky || '—'), cloudTxt(o),
+    row(!p1 ? `<span class="flat">${esc(nod)}</span>` : cl(p1) === cl(o) ? `<span class="flat">${esc(same)}</span>` : `<span class="flat">${esc((lang === 'ru' ? 'было: ' : 'was: ') + (p1.cavok ? 'CAVOK' : p1.clouds.map((c) => c.c).join(' ') || p1.sky || (p1.vv != null ? 'VV' : '—')))}</span>`)]);
+  const d3 = df('qnh', p3);
+  tiles.push(['press', L.press, esc(f0(o.qnh)) + '<small>' + L.hpa + '</small>', '',
+    row(chg(df('qnh'), L.hpa), d3 != null ? esc(H3 + ': ' + (d3 > 0 ? '+' : d3 < 0 ? '−' : '') + f0(Math.abs(d3)) + ' ' + L.hpa) : '')]);
+  tiles.push(['rh', L.rh, esc(f0(o.rh)) + '<small>%</small>', '', row(chg(df('rh'), '%'))]);
+  tiles.push(['td', L.td, esc(f0(o.dewp)) + '<small>°C</small>', o.temp != null && o.dewp != null ? (lang === 'ru' ? 'дефицит ' : 'spread ') + f0(o.temp - o.dewp) + ' °C' : '', row(chg(df('dewp'), '°C'))]);
   for (const r of o.rvr) {
     const v = (x) => x ? (x[0] === 'P' ? '> ' : x[0] === 'M' ? '< ' : '') + +x.replace(/[PM]/, '') : '';
-    tiles.push(['rvr', L.rvr + ' ' + r.rwy, esc(v(r.v) + (r.v2 ? '–' + v(r.v2) : '')) + '<small>' + L.m + '</small>', r.tend ? L.rvrT[r.tend] : '']);
+    tiles.push(['rvr', L.rvr + ' ' + r.rwy, esc(v(r.v) + (r.v2 ? '–' + v(r.v2) : '')) + '<small>' + L.m + '</small>', r.tend ? L.rvrT[r.tend] : '', '']);
   }
-  $('tiles').innerHTML = tiles.map(([ic, k, v, x]) => `<div class="tile"><span class="k"><i><svg viewBox="0 0 24 24" aria-hidden="true">${TI[ic]}</svg></i>${esc(k)}</span><span class="v">${v}</span>${x ? `<span class="x">${esc(x)}</span>` : ''}</div>`).join('');
+  $('tiles').innerHTML = tiles.map(([ic, k, v, x, h]) => `<div class="tile"><span class="k"><i><svg viewBox="0 0 24 24" aria-hidden="true">${TI[ic]}</svg></i>${esc(k)}</span><span class="v">${v}</span>${x ? `<span class="x">${esc(x)}</span>` : ''}${h || ''}</div>`).join('');
+  const dT = df('temp');
+  $('feel').innerHTML = (o.feel != null && Math.round(o.feel) !== o.temp ? esc(L.feel + ' ' + f0(o.feel) + ' °C') + ' · ' : '') + `<span class="chg in">${esc((lang === 'ru' ? 'Температура за 1 ч' : 'Temperature, 1 h change'))} ${chg(dT, '°C')}</span>`;
   const trd = [];
   if (o.trend) {
     const tw = o.trend.split(' ');
