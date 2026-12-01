@@ -206,8 +206,10 @@ a { color: #81cffe; }
   .bs-sub { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 80ch; }
 
   /* Карточки бассейнов: четыре в ряд, на узком экране по две */
-  .bs-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-  @media (max-width: 1000px) { .bs-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* Карточки бассейнов: все в один ряд на широком экране; число столбцов задаёт рисунок карточек (--bs-n, --bs-m1, --bs-m2) */
+  .bs-cards { display: grid; grid-template-columns: repeat(var(--bs-n, 4), minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 1150px) { .bs-cards { grid-template-columns: repeat(var(--bs-m1, 4), minmax(0, 1fr)); } }
+  @media (max-width: 1000px) { .bs-cards { grid-template-columns: repeat(var(--bs-m2, 2), minmax(0, 1fr)); } }
   .bs-card { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 14px 16px; position: relative;
     background: linear-gradient(180deg, #1c2b3a 0%, #131e28 100%); border: 1px solid #2c3b4b; border-radius: 12px;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 8px 18px -8px rgba(0, 0, 0, .7); }
@@ -337,7 +339,9 @@ a { color: #81cffe; }
     .bs-grp-btn { min-height: 40px; }
     .bs-alerts-note { margin-left: 0; }
     .bs-kpi-v { font-size: 20px; white-space: normal; }
-    .bs-cards { gap: 8px; }
+    .bs-cards { gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bs-card-last-odd { grid-column: 1 / -1; }
+    .bs-delta-ctx { display: none; }
     .bs-card { padding: 12px 12px 14px; gap: 6px; }
     .bs-card-name { font-size: var(--cds-font-size-body); }
     .bs-card-p { font-size: 24px; }
@@ -941,7 +945,7 @@ a { color: #81cffe; }
       noPrecip: 'Осадков не ожидается', noPrecipBasin: 'В этом бассейне осадков не ожидается', dryBasin: 'Существенных осадков в этом бассейне не ожидается:', undef: 'не определяется', below: 'ниже', above: 'выше', approx: '≈',
       snowLine: 'граница снег/дождь', snowLineIs: 'Граница снег/дождь в бассейне —', snowAll: 'Осадки в основном твёрдые на всех высотах, где они ожидаются.',
       liquidAll: 'Осадки в основном жидкие на всех высотах, где они ожидаются.', snowNone: 'Осадков почти нет — граница снег/дождь не определяется.',
-      snowLineNote: 'выше неё осадки за период в основном твёрдые.', dPrev: 'к расчёту', same: 'без изменений к расчёту',
+      snowLineNote: 'выше неё осадки за период в основном твёрдые.', dPrev: 'к расчёту', same: 'без изменений к расчёту', noChange: 'без изменений',
       dTip: (o) => `За общие часы ${o.from} – ${o.to} (${o.hours} ч): сейчас ${o.now} мм, в расчёте ${o.prev} — ${o.prevv} мм`,
       totalArea: 'общая площадь', period: 'период', maxIn: 'наибольшая сумма за 12 ч', zonesOver: 'зоны с превышением', share: 'доля площади',
       wd: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'], mon: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
@@ -955,7 +959,7 @@ a { color: #81cffe; }
       noPrecip: 'No precipitation expected', noPrecipBasin: 'No precipitation is expected in this basin', dryBasin: 'No significant precipitation is expected in this basin:', undef: 'not defined', below: 'below', above: 'above', approx: '≈',
       snowLine: 'snow/rain line', snowLineIs: 'Snow/rain line in the basin:', snowAll: 'Precipitation is mostly solid at all elevations where it is expected.',
       liquidAll: 'Precipitation is mostly liquid at all elevations where it is expected.', snowNone: 'Almost no precipitation — the snow/rain line cannot be set.',
-      snowLineNote: 'above it the period total is mostly solid.', dPrev: 'vs run', same: 'no change vs run',
+      snowLineNote: 'above it the period total is mostly solid.', dPrev: 'vs run', same: 'no change vs run', noChange: 'no change',
       dTip: (o) => `Over shared hours ${o.from} – ${o.to} (${o.hours} h): now ${o.now} mm, in run ${o.prev} — ${o.prevv} mm`,
       totalArea: 'total area', period: 'period', maxIn: 'highest 12-hour total', zonesOver: 'zones over threshold', share: 'area share',
       wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], mon: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -1192,17 +1196,38 @@ a { color: #81cffe; }
       const t = lab.append('g');
       const n = t.append('text').attr('class', 'bs-map-name').attr('text-anchor', 'middle').attr('dy', '-0.25em').text(f.properties.basin);
       const v = t.append('text').attr('class', 'bs-map-val').attr('text-anchor', 'middle').attr('dy', '1em').text(B.num(r.p_mm, B.f1) + ' ' + B.tr('mm'));
+      if (W < 440) t.selectAll('text').style('font-size', '11px');   // узкая карта (телефон): подписи мельче
       const hz = hzOf(f.properties.basin).length > 0;
-      const w = Math.max(n.node().getComputedTextLength(), v.node().getComputedTextLength() + (hz ? 18 : 0)), h = 32;
+      const w = Math.max(n.node().getComputedTextLength(), v.node().getComputedTextLength() + (hz ? 18 : 0)), h = W < 440 ? 28 : 32;
       const cands = [[c[0], c[1], false]];
-      cands.push([bx1 + 10 + w / 2, c[1], true], [bx0 - 10 - w / 2, c[1], true], [c[0], by1 + h / 2 + 6, true], [c[0], by0 - h / 2 - 6, true]);
+      const dx = w / 2 + 10, dy = h / 2 + 6;
+      cands.push([bx1 + dx, c[1], true], [bx0 - dx, c[1], true], [c[0], by1 + dy, true], [c[0], by0 - dy, true],
+        [bx0 - dx + 14, by1 + dy - 8, true], [bx1 + dx - 14, by1 + dy - 8, true], [bx0 - dx + 14, by0 - dy + 8, true], [bx1 + dx - 14, by0 - dy + 8, true]);
+      // подпись сбоку ставится туда, где она меньше всего закрывает соседние бассейны
+      const onOthers = (box) => {
+        let s = 0;
+        const xs = [box.x0, (box.x0 + box.x1) / 2, box.x1], ys = [box.y0, (box.y0 + box.y1) / 2, box.y1];
+        for (const px of xs) for (const py of ys) { const ll = proj.invert([px, py]); if (ll && feats.some((o) => o !== f && d3.geoContains(o, ll))) s++; }
+        return s;
+      };
+      const inOwn = (box) => {
+        const xs = [box.x0 - 3, (box.x0 + box.x1) / 2, box.x1 + 3], ys = [box.y0 - 2, (box.y0 + box.y1) / 2, box.y1 + 2];
+        for (const px of xs) for (const py of ys) { const ll = proj.invert([px, py]); if (!ll || !d3.geoContains(f, ll)) return false; }
+        return true;
+      };
       let best = null;
-      for (const [x, y, out] of cands) {
+      for (const [x0, y0, out] of cands) {
+        // сбоку: подпись сдвигается внутрь карты, если не помещается у края
+        const x = out ? Math.min(W - w / 2 - 2, Math.max(w / 2 + 2, x0)) : x0, y = out ? Math.min(H - h / 2 - 2, Math.max(h / 2 + 2, y0)) : y0;
         const box = {x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2};
-        if (!out && (w > (bx1 - bx0) * 0.8 || h > (by1 - by0) * 0.7)) continue;
+        if (!out && !inOwn(box)) continue;   // внутри — только если подпись целиком на своём бассейне
         if (box.x0 < 2 || box.x1 > W - 2 || box.y0 < 2 || box.y1 > H - 2) continue;
+        if (out && box.x0 < bx1 && box.x1 > bx0 && box.y0 < by1 && box.y1 > by0 && Math.abs(x - c[0]) < w / 2 && Math.abs(y - c[1]) < h / 2) continue;   // сдвиг вернул подпись на свой бассейн
         if (overlaps(box)) continue;
-        best = {x, y, out, box}; break;
+        if (!out) { best = {x, y, out, box, s: -1}; break; }
+        const s = onOthers(box);
+        if (!best || s < best.s) best = {x, y, out, box, s};
+        if (s === 0) break;
       }
       if (!best) { const x = Math.min(W - w / 2 - 2, Math.max(w / 2 + 2, c[0])); best = {x, y: c[1], out: false, box: {x0: x - w / 2, x1: x + w / 2, y0: c[1] - h / 2, y1: c[1] + h / 2}}; }
       placed.push(best.box);
@@ -1267,14 +1292,18 @@ a { color: #81cffe; }
   dash.draw('cards', (el) => {
     if (!B.ok('basins')) return B.fail(el, ['basins']);
     el.replaceChildren();
-    const cur = B.sel(), bas = B.rows('basins');
+    const cur = B.sel(), bas = B.rows('basins'), n = Math.max(1, bas.length);
+    // столбцы: все карточки в ряд; на среднем экране 4 → 2×2, 5–6 → по 3 в ряд
+    el.style.setProperty('--bs-n', String(Math.min(n, 6)));
+    el.style.setProperty('--bs-m1', String(n <= 4 ? n : 3));
+    el.style.setProperty('--bs-m2', String(n === 4 ? 2 : Math.min(n, 3)));
     const dl = new Map(B.rows('prev_delta').map((r) => [r.basin, r]));
     const p90max = Math.max(1, d3.max(bas, (r) => r.p90_mm || 0) || 0);
     const tip = B.tipFor(el);
     for (const r of bas) {
       const where = 'basin=' + B.enc(r.basin);
       const mark = (tag, field, text, cls) => { const s = B.el(tag, cls, text); s.setAttribute('data-source', 'basins'); s.setAttribute('data-field', field); s.setAttribute('data-where', where); return s; };
-      const c = B.el('button', 'bs-card'); c.type = 'button'; c.setAttribute('aria-pressed', r.basin === cur ? 'true' : 'false');
+      const c = B.el('button', 'bs-card' + (n % 2 && r === bas[n - 1] ? ' bs-card-last-odd' : '')); c.type = 'button'; c.setAttribute('aria-pressed', r.basin === cur ? 'true' : 'false');
       c.onclick = () => B.pick(r.basin, false);
       const h = B.el('div', 'bs-card-h');
       const nm = B.el('div', 'bs-card-name', r.basin); nm.title = B.tr('area') + ' ' + B.num(r.area_km2, B.f0) + ' ' + B.tr('km2') + ', ' + B.tr('elev') + ' ' + B.num(r.hmean_m, B.f0) + ' ' + B.tr('m');
@@ -1295,8 +1324,10 @@ a { color: #81cffe; }
       const d = dl.get(r.basin);
       if (d) {
         const rt = B.parseT(d.prev_req), prevLab = rt ? B.fmtDMH(rt) : d.prev_run;
-        const x = B.el('span', 'bs-delta' + (d.delta_mm >= 0.1 ? ' up' : d.delta_mm <= -0.1 ? ' down' : ''),
-          Math.abs(d.delta_mm) < 0.1 ? B.tr('same') + ' ' + (rt ? B.fmtDM(rt) : '') : (d.delta_mm > 0 ? '▲ ' : '▼ ') + B.fs1(d.delta_mm) + ' ' + B.tr('mm') + ' ' + B.tr('dPrev') + ' ' + (rt ? B.fmtDM(rt) : ''));
+        const x = B.el('span', 'bs-delta' + (d.delta_mm >= 0.1 ? ' up' : d.delta_mm <= -0.1 ? ' down' : ''));
+        // на телефоне видна только разница, «к расчёту ДД.ММ» скрыто (есть в подсказке)
+        if (Math.abs(d.delta_mm) < 0.1) x.append(B.el('span', null, B.tr('noChange')), B.el('span', 'bs-delta-ctx', ' ' + B.tr('dPrev') + ' ' + (rt ? B.fmtDM(rt) : '')));
+        else x.append(B.el('span', null, (d.delta_mm > 0 ? '▲ ' : '▼ ') + B.fs1(d.delta_mm) + ' ' + B.tr('mm')), B.el('span', 'bs-delta-ctx', ' ' + B.tr('dPrev') + ' ' + (rt ? B.fmtDM(rt) : '')));
         x.setAttribute('data-source', 'prev_delta'); x.setAttribute('data-field', 'delta_mm'); x.setAttribute('data-where', where);
         x.title = B.tr('dTip')({from: B.dtShort(d.from), to: B.dtShort(d.to), hours: d.hours, now: B.f1(d.now_mm), prev: prevLab, prevv: B.f1(d.prev_mm)});
         big.append(x);
