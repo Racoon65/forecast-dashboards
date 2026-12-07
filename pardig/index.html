@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Осадки PARDIG: Ташкент и Чимган</title>
+<title>Осадки PARDIG: Ташкент, Чимган и Пскем</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%A6%3C/text%3E%3C/svg%3E">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <style>
@@ -134,7 +134,7 @@ a { color: #81cffe; }
   .pd button:focus-visible, .pd .dash-select:focus-visible, .pd summary:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
   /* Верхняя панель: пункт с суммой, период, последний кадр, язык */
-  .pd-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  .pd-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
     padding-top: 12px; padding-bottom: 12px; background: rgba(11, 18, 25, .92); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--color-border-line); }
   .pd-brand { font-weight: var(--cds-font-weight-medium); letter-spacing: .02em; white-space: nowrap; }
   .pd-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: 999px; overflow: hidden; flex-shrink: 0; }
@@ -144,6 +144,7 @@ a { color: #81cffe; }
   .pd-seg button:focus-visible { outline-offset: -2px; }
   .pd:not(.pd-en) .pd-ptot::after { content: " мм"; } .pd.pd-en .pd-ptot::after { content: " mm"; }
   .pd-ptot { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: rgba(129, 207, 254, .14); color: var(--color-fg); font-weight: 400; }
+  .pd-places button { padding-left: 11px; padding-right: 11px; }
   .pd-seg button[aria-pressed="true"] .pd-ptot { background: rgba(11, 18, 25, .16); color: #0b1219; }
   .pd-bar-r { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
   .pd-bar .dash-select { font-size: var(--cds-font-size-caption); min-width: 0; }
@@ -292,6 +293,8 @@ a { color: #81cffe; }
     .pd-bar { position: static; }
     .pd-bar-r { margin-left: 0; width: 100%; }
     .pd-bar .dash-select { flex: 1 1 100%; }
+    .pd-places { width: 100%; }
+    .pd-places button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 4px; }
     .pd-seg button { min-height: 40px; padding: 8px 14px; }
     .pd-bar .dash-select, .pd-card-h .pd-seg button { min-height: 40px; }
     .pd-nav { width: 40px; height: 40px; }
@@ -316,9 +319,10 @@ a { color: #81cffe; }
 
   <header class="pd-bar pd-wrap" id="top">
     <span class="pd-brand"><span data-l="ru">Осадки PARDIG</span><span data-l="en" lang="en">PARDIG precipitation</span></span>
-    <span class="pd-seg" role="group" aria-label="Пункт / Place">
+    <span class="pd-seg pd-places" role="group" aria-label="Пункт / Place">
       <button type="button" data-place-btn="Tashkent" aria-pressed="true"><span data-l="ru">Ташкент</span><span data-l="en" lang="en">Tashkent</span><span class="pd-ptot" data-draw="ptot-t" data-source="place_tot" data-field="total_mm" data-where="place=Tashkent">—</span></button>
       <button type="button" data-place-btn="Chimgan" aria-pressed="false"><span data-l="ru">Чимган</span><span data-l="en" lang="en">Chimgan</span><span class="pd-ptot" data-draw="ptot-c" data-source="place_tot" data-field="total_mm" data-where="place=Chimgan">—</span></button>
+      <button type="button" data-place-btn="Pskem" aria-pressed="false"><span data-l="ru">Пскем</span><span data-l="en" lang="en">Pskem</span><span class="pd-ptot" data-draw="ptot-p" data-source="place_tot" data-field="total_mm" data-where="place=Pskem">—</span></button>
     </span>
     <div class="pd-bar-r">
       <select class="dash-select" id="per-select" data-draw="per-select" data-source="periods" aria-label="Период / Period"></select>
@@ -928,7 +932,8 @@ a { color: #81cffe; }
     const en = PD.L() === 'en';
     for (const r of q('.pd')) r.classList.toggle('pd-en', en);
     for (const b of q('[data-lang-btn]')) b.setAttribute('aria-pressed', String(b.getAttribute('data-lang-btn') === PD.L()));
-    for (const b of q('[data-place-btn]')) b.setAttribute('aria-pressed', String(b.getAttribute('data-place-btn') === PD.place()));
+    const known = PD.rows('places').map((r) => r.place);   // кнопка пункта, которого ещё нет в файле данных, скрыта
+    for (const b of q('[data-place-btn]')) { b.setAttribute('aria-pressed', String(b.getAttribute('data-place-btn') === PD.place())); b.hidden = known.length > 0 && !known.includes(b.getAttribute('data-place-btn')); }
     const st = String([15, 30, 60].includes(Number(dash.params().step)) ? Number(dash.params().step) : 60);
     for (const b of q('[data-step-btn]')) b.setAttribute('aria-pressed', String(b.getAttribute('data-step-btn') === st));
     for (const t of q('[data-step-title]')) t.hidden = t.getAttribute('data-step-title') !== st;
@@ -984,6 +989,7 @@ a { color: #81cffe; }
   const ptotOf = (place) => () => { const r = PD.rows('place_tot').find((x) => x.place === place); return r ? PD.f1(r.total_mm) : null; };
   T('ptot-t', ptotOf('Tashkent'));
   T('ptot-c', ptotOf('Chimgan'));
+  T('ptot-p', ptotOf('Pskem'));
   T('lead-date', tf('max_day_date', PD.dLong));
   T('lead-mm', tf('max_day_mm', PD.f1));
   T('lead-share', tf('max_day_share_pct', str));
