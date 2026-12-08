@@ -139,7 +139,7 @@ td.l, th.l { text-align: left; }
       <div class="card"><h3><span data-l="ru">Температура и точка росы, °C</span><span data-l="en" lang="en">Temperature and dew point, °C</span></h3>
         <div class="keys"><span><i class="sw" style="background:var(--main)"></i><span data-l="ru">температура</span><span data-l="en">temperature</span></span><span><i class="sw" style="background:var(--td)"></i><span data-l="ru">точка росы</span><span data-l="en">dew point</span></span></div>
         <div class="fig" id="c-t"></div></div>
-      <div class="card"><h3><span data-l="ru">Ветер, м/с (стрелка — куда дует)</span><span data-l="en" lang="en">Wind, m/s (arrow — where it blows to)</span></h3>
+      <div class="card"><h3><span data-l="ru">Ветер, м/с (стрелка указывает, откуда дует)</span><span data-l="en" lang="en">Wind, m/s (arrow points to where it blows from)</span></h3>
         <div class="keys"><span><i class="sw" style="background:var(--main)"></i><span data-l="ru">средняя скорость</span><span data-l="en">mean speed</span></span><span><i class="sw" style="background:var(--gust)"></i><span data-l="ru">порывы</span><span data-l="en">gusts</span></span></div>
         <div class="fig" id="c-w"></div></div>
       <div class="card"><h3><span data-l="ru">Давление QNH, гПа</span><span data-l="en" lang="en">QNH pressure, hPa</span></h3>
@@ -162,8 +162,8 @@ td.l, th.l { text-align: left; }
     <summary><span data-l="ru">Как получены цифры</span><span data-l="en" lang="en">How the numbers are made</span></summary>
     <ul class="notes" data-l="ru">
       <li>METAR — стандартная авиационная сводка о фактической погоде на аэродроме. Аэропорт Ташкент (ICAO UZTT, прежний код UTTT, высота 429 м) выпускает её каждые 30 минут, в :00 и :30 UTC (в :05 и :35 по Ташкенту — с учётом передачи — сводка появляется в сети).</li>
-      <li>Сводки собирает GitHub Actions каждые 10 минут с сервера Aviation Weather Center (NOAA, aviationweather.gov) и записывает в data.json; хранятся последние 72 часа. Страница перечитывает файл каждые 5 минут.</li>
-      <li>Ветер в сводке — в узлах; переведён в м/с (1 уз = 0.514 м/с). Направление — откуда дует, осреднение за 10 минут; порывы — если указаны. «Переменный» — направление меняется, скорость слабая.</li>
+      <li>Сводки собирает GitHub Actions каждые 5 минут с сервера Aviation Weather Center (NOAA, aviationweather.gov) и записывает в data.json; хранятся последние 72 часа. Страница перечитывает файл каждые 5 минут.</li>
+      <li>Ветер в сводке — в узлах; переведён в м/с (1 уз = 0.514 м/с). Направление — откуда дует (метеорологическое: 360° — северный, 180° — южный), осреднение за 10 минут; стрелки на плитке и графике указывают на эту сторону горизонта; порывы — если указаны. «Переменный» — направление меняется, скорость слабая.</li>
       <li>CAVOK — видимость 10 км и более, нет облаков ниже 1500 м и кучево-дождевых, нет явлений погоды. NSC — нет значимой облачности. На графике видимость 10 км означает «10 км и более».</li>
       <li>Высота облаков — над аэродромом. Влажность рассчитана по температуре и точке росы (формула Магнуса); в сводке они целые, поэтому влажность приближённая. Ощущаемая температура: при T ≤ 10 °C и ветре > 1.3 м/с — индекс ветрового охлаждения, при T ≥ 27 °C — индекс жары, иначе равна температуре.</li>
       <li>Восход, заход и полдень рассчитаны для аэропорта (41.26° с. ш., 69.28° в. д.) по астрономическим формулам NOAA: момент, когда верхний край солнца касается горизонта с учётом рефракции; рельеф горизонта не учитывается, точность около минуты. Дуга показывает, какая часть светового дня прошла.</li>
@@ -171,8 +171,8 @@ td.l, th.l { text-align: left; }
     </ul>
     <ul class="notes" data-l="en" lang="en">
       <li>METAR is the standard aviation report of actual weather at an aerodrome. Tashkent airport (ICAO UZTT, formerly UTTT, elevation 429 m) issues it every 30 minutes, at :00 and :30 UTC.</li>
-      <li>GitHub Actions collects the reports every 10 minutes from the Aviation Weather Center (NOAA, aviationweather.gov) and writes them to data.json; the last 72 hours are kept. The page re-reads the file every 5 minutes.</li>
-      <li>Wind is reported in knots and converted to m/s (1 kt = 0.514 m/s). Direction is where the wind blows from, 10-minute mean; gusts when reported. “Variable” means the direction keeps changing at low speed.</li>
+      <li>GitHub Actions collects the reports every 5 minutes from the Aviation Weather Center (NOAA, aviationweather.gov) and writes them to data.json; the last 72 hours are kept. The page re-reads the file every 5 minutes.</li>
+      <li>Wind is reported in knots and converted to m/s (1 kt = 0.514 m/s). Direction is where the wind blows from (meteorological: 360° north, 180° south), 10-minute mean; arrows on the tile and chart point to that side of the horizon; gusts when reported. “Variable” means the direction keeps changing at low speed.</li>
       <li>CAVOK — visibility 10 km or more, no cloud below 1500 m and no cumulonimbus, no weather. NSC — no significant cloud. On the chart 10 km means “10 km or more”.</li>
       <li>Cloud heights are above the aerodrome. Humidity is computed from temperature and dew point (Magnus formula); they are reported as whole degrees, so humidity is approximate. Feels-like: wind chill at T ≤ 10 °C and wind > 1.3 m/s, heat index at T ≥ 27 °C, otherwise the air temperature.</li>
       <li>Sunrise, sunset and solar noon are computed for the airport (41.26° N, 69.28° E) with the NOAA astronomical formulas: the moment the upper limb touches the horizon, including refraction; terrain is ignored, accuracy about one minute. The arc shows how much of the daylight has passed.</li>
@@ -340,7 +340,7 @@ const TI = {
   rh: '<path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z" fill="#5aa9f0"/>',
   td: '<path d="M10 4a2 2 0 1 1 4 0v9.3a4 4 0 1 1-4 0z" stroke="#9fd9a8" stroke-width="1.7" fill="none"/><circle cx="12" cy="16.5" r="2" fill="#9fd9a8"/>',
   rvr: '<path d="M9 21l1.5-18h3L15 21z" fill="#5f6f80"/><path d="M12 5v2M12 10v2M12 15v2" stroke="#f0efec" stroke-width="1.2"/>'};
-const arrow = (deg, size, color) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${deg + 180}deg)"><path d="M12 3l5 9h-3.5v9h-3v-9H7z" fill="${color || 'currentColor'}"/></svg>`;
+const arrow = (deg, size, color) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${deg}deg)"><path d="M12 3l5 9h-3.5v9h-3v-9H7z" fill="${color || 'currentColor'}"/></svg>`;
 
 /* ---------- Солнце (уравнение восхода, NOAA; рефракция и диск −0.833°) ---------- */
 const LAT = 41.258, LON = 69.281, RAD = Math.PI / 180;
@@ -528,7 +528,7 @@ function line(el, rows, series, opt) {
         const cx = x(+r.t), cy = H - 10;
         if (r.wspd === 0) s += `<circle cx="${cx}" cy="${cy}" r="3" fill="none" stroke="var(--mut)"/>`;
         else if (r.vrb || r.wdir == null) s += `<text x="${cx}" y="${cy + 4}" text-anchor="middle">~</text>`;
-        else s += `<g transform="translate(${cx} ${cy}) rotate(${r.wdir + 180})"><path d="M0 -8l4.5 9h-3.2v6h-2.6v-6h-3.2z" fill="var(--acc)" stroke="#0e1720" stroke-width=".8"/></g>`;
+        else s += `<g transform="translate(${cx} ${cy}) rotate(${r.wdir})"><path d="M0 -8l4.5 9h-3.2v6h-2.6v-6h-3.2z" fill="var(--acc)" stroke="#0e1720" stroke-width=".8"/></g>`;
       });
     }
     s += `<line class="rule" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" visibility="hidden"/><rect class="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>`;
