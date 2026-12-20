@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Космическая погода (NOAA SWPC)</title>
+<style>
+/* Тёмная страница в одном стиле с остальными дашбордами (METAR, WeatherNext, ECMWF, PARDIG). */
+:root { color-scheme: dark;
+  --bg: #0b1219; --panel: #15202b; --line: #2a3644; --fg: #f0efec; --mut: #9aa3ad;
+  --grid: #1f2b38; --axis: #4a5868; --acc: #81cffe; --main: #5aa9f0; --c2: #9fd9a8; --c3: #f0a35a; --c4: #c79cf2; --haz: #ff8a5c;
+  --ok: #2fbf71; --warn: #e0c050;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --serif: Georgia, "Times New Roman", serif; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--sans); font-variant-numeric: tabular-nums; overflow-x: clip; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 20px max(16px, 3vw) 40px; display: flex; flex-direction: column; gap: 26px; }
+:root:not(.en) [data-l="en"], :root.en [data-l="ru"] { display: none !important; }
+a { color: var(--acc); text-underline-offset: 2px; }
+h1 { font: 400 clamp(26px, 4vw, 38px)/1.1 var(--serif); margin: 0; text-wrap: balance; }
+h2 { font-size: 18px; font-weight: 600; margin: 0; }
+h3 { font-size: 14px; font-weight: 600; margin: 0; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.ctl { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.meta { color: var(--mut); font-size: 13px; margin: 6px 0 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex-shrink: 0; }
+.seg button { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 14px; min-height: 34px; background: transparent; color: var(--mut); border: 0; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.sec { display: flex; flex-direction: column; gap: 12px; }
+.sub { color: var(--mut); font-size: 14px; margin: 0; }
+/* Шкалы NOAA */
+.scales { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 10px; }
+.scale { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 14px; border: 1px solid #2f4052;
+  background: linear-gradient(180deg, #1f3042 0%, #121c26 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 22px -10px rgba(0,0,0,.85); }
+.badge { width: 58px; height: 58px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; font-weight: 700; flex-shrink: 0; color: #0b1219;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 10px rgba(0,0,0,.5); }
+.scale .nm { font-weight: 600; }
+.scale .ds { color: var(--mut); font-size: 12.5px; }
+.fc { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.fc span { font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--mut); white-space: nowrap; }
+.fc b { color: var(--fg); font-weight: 600; }
+/* Плитки */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.tile { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 15px;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(129,207,254,.10) 0%, transparent 55%), linear-gradient(180deg, #1f3042 0%, #121c26 100%);
+  border: 1px solid #2f4052; border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 -2px 0 rgba(0,0,0,.25), 0 10px 22px -10px rgba(0,0,0,.85), 0 2px 4px rgba(0,0,0,.35); }
+.tile::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 45%; background: linear-gradient(180deg, rgba(255,255,255,.045), transparent); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .tile, .card, .scale { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+  .tile:hover, .card:hover, .scale:hover { transform: translateY(-2px); border-color: #4a6a88; } }
+.tile .k { color: var(--mut); font-size: 12px; }
+.tile .v { font-size: 26px; font-weight: 600; white-space: nowrap; text-shadow: 0 2px 6px rgba(0,0,0,.45); }
+.tile .v small { font-size: 13px; font-weight: 400; color: var(--mut); }
+.tile .x { color: var(--mut); font-size: 12px; }
+/* Графики */
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 14px; }
+.card { display: flex; flex-direction: column; gap: 8px; padding: 16px 16px 12px;
+  background: radial-gradient(90% 60% at 100% 0%, rgba(90,169,240,.08) 0%, transparent 60%), linear-gradient(180deg, #1c2b3a 0%, #111a23 100%);
+  border: 1px solid #2c3b4b; border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 12px 24px -12px rgba(0,0,0,.85), 0 2px 4px rgba(0,0,0,.3); }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--mut); }
+.sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.fig { position: relative; height: 230px; }
+.fig svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.fig text { fill: var(--mut); font: 11px var(--sans); }
+.fig text.band { fill: #6f7d8b; font-weight: 600; }
+.tip { position: absolute; pointer-events: none; background: #1b2835; border: 1px solid #33414f; box-shadow: 0 4px 14px rgba(0,0,0,.5);
+  border-radius: 6px; padding: 6px 9px; font-size: 12px; white-space: nowrap; z-index: 3; }
+.tip .m { color: var(--mut); }
+.nodata { color: var(--mut); font-size: 13px; padding: 30px 0; text-align: center; }
+/* Таблицы */
+.scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 5px 9px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th { color: var(--mut); font-weight: 600; }
+td.l, th.l { text-align: left; }
+.scroll thead th { position: sticky; top: 0; z-index: 1; background: #15202b; }
+.scroll th:first-child, .scroll td:first-child { position: sticky; left: 0; z-index: 2; background: #0e1720; box-shadow: 1px 0 0 var(--line); }
+.scroll thead th:first-child { z-index: 3; background: #15202b; }
+.scroll tbody tr:hover td { background: #1b2a39; }
+td.hi1 { color: var(--warn); font-weight: 600; } td.hi2 { color: var(--c3); font-weight: 700; } td.hi3 { color: var(--haz); font-weight: 700; }
+td.msg { white-space: normal; min-width: 280px; }
+td.msg details summary { cursor: pointer; }
+td.msg pre { white-space: pre-wrap; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cfd6dd; margin: 8px 0 4px; max-width: 90ch; }
+.code { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--acc); }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.foot { border-top: 1px solid var(--line); padding-top: 14px; font-size: 12px; color: var(--mut); line-height: 1.6; }
+.foot p { margin: 0 0 6px; max-width: 100ch; }
+.err { color: var(--haz); }
+@media (max-width: 560px) { .top { flex-direction: column-reverse; align-items: flex-end; } .top > div:first-child { align-self: stretch; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <div>
+        <h1><span data-l="ru">Космическая погода</span><span data-l="en" lang="en">Space weather</span></h1>
+        <p class="meta" id="meta">—</p>
+      </div>
+      <div class="ctl">
+        <div class="seg" role="group" aria-label="Время / Time">
+          <button type="button" data-tz="utc" aria-pressed="true">UTC</button><button type="button" data-tz="loc" aria-pressed="false"><span data-l="ru">Ташкент</span><span data-l="en" lang="en">Tashkent</span></button>
+        </div>
+        <div class="seg" role="group" aria-label="Язык / Language">
+          <button type="button" data-lang="ru" aria-pressed="true">RU</button><button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="sec">
+    <h2><span data-l="ru">Шкалы NOAA: сейчас и прогноз</span><span data-l="en" lang="en">NOAA scales: now and forecast</span></h2>
+    <div class="scales" id="scales"></div>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section class="sec">
+    <h2><span data-l="ru">Последние 72 часа</span><span data-l="en" lang="en">Last 72 hours</span></h2>
+    <div class="grid">
+      <div class="card"><h3><span data-l="ru">Геомагнитный индекс Kp (3-часовой) и оценка за 1 мин</span><span data-l="en" lang="en">Geomagnetic Kp index (3-hour) and 1-minute estimate</span></h3>
+        <div class="keys" id="k-kp"></div><div class="fig" id="c-kp"></div></div>
+      <div class="card"><h3><span data-l="ru">Индекс Dst, нТл (Киото)</span><span data-l="en" lang="en">Dst index, nT (Kyoto)</span></h3>
+        <div class="keys" id="k-dst"></div><div class="fig" id="c-dst"></div></div>
+      <div class="card"><h3><span data-l="ru">Рентгеновское излучение Солнца (GOES), Вт/м²</span><span data-l="en" lang="en">Solar X-rays (GOES), W/m²</span></h3>
+        <div class="keys" id="k-xr"></div><div class="fig" id="c-xr"></div></div>
+      <div class="card"><h3><span data-l="ru">Поток протонов (GOES), pfu</span><span data-l="en" lang="en">Proton flux (GOES), pfu</span></h3>
+        <div class="keys" id="k-pr"></div><div class="fig" id="c-pr"></div></div>
+      <div class="card"><h3><span data-l="ru">Скорость солнечного ветра, км/с, и плотность, см⁻³</span><span data-l="en" lang="en">Solar wind speed, km/s, and density, cm⁻³</span></h3>
+        <div class="keys" id="k-sw"></div><div class="fig" id="c-sw"></div></div>
+      <div class="card"><h3><span data-l="ru">Межпланетное магнитное поле, нТл (Bt, Bz GSM)</span><span data-l="en" lang="en">Interplanetary magnetic field, nT (Bt, Bz GSM)</span></h3>
+        <div class="keys" id="k-mag"></div><div class="fig" id="c-mag"></div></div>
+      <div class="card"><h3><span data-l="ru">Поток электронов ≥2 МэВ (GOES), pfu</span><span data-l="en" lang="en">Electron flux ≥2 MeV (GOES), pfu</span></h3>
+        <div class="keys" id="k-el"></div><div class="fig" id="c-el"></div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2><span data-l="ru">Таблицы за 72 часа</span><span data-l="en" lang="en">Tables for 72 hours</span></h2>
+    <div class="tabs seg" role="tablist" style="align-self:flex-start">
+      <button type="button" data-tab="hours" aria-pressed="true"><span data-l="ru">По часам</span><span data-l="en" lang="en">Hourly</span></button><button type="button" data-tab="alerts" aria-pressed="false"><span data-l="ru">Оповещения</span><span data-l="en" lang="en">Alerts</span> <span id="n-alerts"></span></button><button type="button" data-tab="flares" aria-pressed="false"><span data-l="ru">Вспышки</span><span data-l="en" lang="en">Flares</span> <span id="n-flares"></span></button>
+    </div>
+    <p class="sub" id="tab-note"></p>
+    <div class="scroll" id="tbl"></div>
+  </section>
+
+  <footer class="foot">
+    <p data-l="ru">Данные берутся напрямую с сервера NOAA SWPC (services.swpc.noaa.gov) при каждом открытии страницы и обновляются каждые 5 минут. Kp — планетарный индекс (наблюдённый и оценочный), Dst — Киото (оперативный), рентген, протоны и электроны — основной спутник GOES, солнечный ветер — часовые данные ACE, за последние сутки заменённые минутными данными RTSW (активный спутник: DSCOVR, ACE, SOLAR-1 или IMAP), усреднёнными за 10 мин. Оповещения — те же сообщения SWPC, что приходят по почте (ALERT, WARNING, WATCH, SUMMARY).</p>
+    <p data-l="en" lang="en">Data are fetched straight from NOAA SWPC (services.swpc.noaa.gov) each time the page opens and refreshed every 5 minutes. Kp is the planetary index (observed and estimated), Dst is Kyoto quick-look, X-rays, protons and electrons come from the primary GOES satellite, and solar wind is hourly ACE data, replaced over the last day by 1-minute RTSW data (active spacecraft: DSCOVR, ACE, SOLAR-1 or IMAP) averaged over 10 minutes. Alerts are the same SWPC messages sent by e-mail (ALERT, WARNING, WATCH, SUMMARY).</p>
+    <p><span data-l="ru">Пороги:</span><span data-l="en" lang="en">Thresholds:</span> Kp 5 = G1, 6 = G2, 7 = G3, 8 = G4, 9 = G5; X-ray M1 (10⁻⁵) = R1, X1 (10⁻⁴) = R3; <span data-l="ru">протоны ≥10 МэВ</span><span data-l="en" lang="en">protons ≥10 MeV</span> 10 pfu = S1, 100 = S2; <span data-l="ru">электроны ≥2 МэВ</span><span data-l="en" lang="en">electrons ≥2 MeV</span> 1000 pfu. <a href="https://www.swpc.noaa.gov/noaa-scales-explanation" target="_blank" rel="noopener">NOAA Space Weather Scales</a></p>
+  </footer>
+</div>
+
+<script>
+{
+const B = 'https://services.swpc.noaa.gov/';
+const H = 3600e3, SPAN = 72 * H;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const qs = new URLSearchParams(location.search);
+let lang = qs.get('lang') === 'en' ? 'en' : 'ru';
+let tz = qs.get('tz') === 'loc' ? 'loc' : 'utc';
+let tab = 'hours';
+let D = null, ERR = [], NOW = Date.now(), LOADED = null;
+
+const T = {
+  ru: {upd: 'Обновлено', src: 'данные NOAA SWPC', loading: 'Загрузка данных NOAA SWPC…', fail: 'Не удалось загрузить', utc: 'UTC', loc: 'Ташкент, UTC+5',
+    now: 'сейчас', d: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],
+    G: 'Геомагнитные бури', S: 'Солнечные радиационные бури', R: 'Радиопомехи (вспышки)', none: 'нет', minor: 'слабая', moderate: 'умеренная', strong: 'сильная', severe: 'очень сильная', extreme: 'экстремальная',
+    fcG: 'прогноз G', fcR: 'вероятность R1–2 / R3+', fcS: 'вероятность S1+',
+    kp: 'Kp (3 ч)', kpe: 'Kp оценка, 1 мин', est: 'оценочный', dst: 'Dst', xl: '0,1–0,8 нм', xs: '0,05–0,4 нм', p10: '≥10 МэВ', p100: '≥100 МэВ', p1: '≥1 МэВ', e2: '≥2 МэВ',
+    v: 'Скорость', n: 'Плотность', bt: 'Bt', bz: 'Bz', thr: 'порог',
+    tKp: 'Индекс Kp', tX: 'Рентген (класс)', tV: 'Солнечный ветер', tBz: 'Bz (GSM)', tP: 'Протоны ≥10 МэВ', tE: 'Электроны ≥2 МэВ', tDst: 'Dst',
+    last3: 'последний 3-часовой', est1: 'оценка за 1 мин,', max72: 'максимум за 72 ч', kms: 'км/с', cm3: 'см⁻³', nT: 'нТл', pfu: 'pfu', min72: 'минимум за 72 ч', flares72: 'вспышек M/X за 72 ч',
+    time: 'Время', xr: 'Рентген, макс.', pr: 'p ≥10 МэВ, макс.', el: 'e ≥2 МэВ, макс.', vv: 'V, км/с', nn: 'n, см⁻³', btt: 'Bt, нТл', bzz: 'Bz мин., нТл',
+    issued: 'Выпущено', code: 'Код', message: 'Сообщение', full: 'полный текст',
+    noAlerts: 'За последние 72 часа оповещений SWPC не было. Ниже — последние оповещения за более ранний период.', alertsNote: 'Оповещения SWPC за 72 часа, новые сверху. Нажмите на заголовок, чтобы открыть полный текст.',
+    hoursNote: 'Почасовые значения за 72 часа, новые сверху. Цветом выделены превышения порогов NOAA.', flaresNote: 'Рентгеновские вспышки по данным GOES за 72 часа, новые сверху.',
+    begin: 'Начало', max: 'Максимум', end: 'Конец', cls: 'Класс', sat: 'Спутник', going: 'идёт', noFlares: 'За 72 часа вспышек не зарегистрировано.', stale: 'данные старше'},
+  en: {upd: 'Updated', src: 'NOAA SWPC data', loading: 'Loading NOAA SWPC data…', fail: 'Could not load', utc: 'UTC', loc: 'Tashkent, UTC+5',
+    now: 'now', d: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    G: 'Geomagnetic storms', S: 'Solar radiation storms', R: 'Radio blackouts (flares)', none: 'none', minor: 'minor', moderate: 'moderate', strong: 'strong', severe: 'severe', extreme: 'extreme',
+    fcG: 'G forecast', fcR: 'R1–2 / R3+ chance', fcS: 'S1+ chance',
+    kp: 'Kp (3 h)', kpe: 'Kp estimate, 1 min', est: 'estimated', dst: 'Dst', xl: '0.1–0.8 nm', xs: '0.05–0.4 nm', p10: '≥10 MeV', p100: '≥100 MeV', p1: '≥1 MeV', e2: '≥2 MeV',
+    v: 'Speed', n: 'Density', bt: 'Bt', bz: 'Bz', thr: 'threshold',
+    tKp: 'Kp index', tX: 'X-ray class', tV: 'Solar wind', tBz: 'Bz (GSM)', tP: 'Protons ≥10 MeV', tE: 'Electrons ≥2 MeV', tDst: 'Dst',
+    last3: 'latest 3-hour value', est1: '1-minute estimate,', max72: '72 h maximum', kms: 'km/s', cm3: 'cm⁻³', nT: 'nT', pfu: 'pfu', min72: '72 h minimum', flares72: 'M/X flares in 72 h',
+    time: 'Time', xr: 'X-ray max', pr: 'p ≥10 MeV max', el: 'e ≥2 MeV max', vv: 'V, km/s', nn: 'n, cm⁻³', btt: 'Bt, nT', bzz: 'Bz min, nT',
+    issued: 'Issued', code: 'Code', message: 'Message', full: 'full text',
+    noAlerts: 'No SWPC alerts in the last 72 hours. The latest earlier alerts are listed below.', alertsNote: 'SWPC alerts for 72 hours, newest first. Click a title to open the full text.',
+    hoursNote: 'Hourly values for 72 hours, newest first. Colour marks values above NOAA thresholds.', flaresNote: 'GOES X-ray flares for 72 hours, newest first.',
+    begin: 'Begin', max: 'Maximum', end: 'End', cls: 'Class', sat: 'Satellite', going: 'ongoing', noFlares: 'No flares recorded in 72 hours.', stale: 'data older than'},
+};
+const tr = () => T[lang];
+
+/* ---------- Время ---------- */
+const OFF = () => tz === 'loc' ? 5 * H : 0;
+const sh = (t) => new Date(t + OFF());
+const p2 = (n) => String(n).padStart(2, '0');
+const hhmm = (t) => { const d = sh(t); return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()); };
+const dm = (t) => { const d = sh(t); return p2(d.getUTCDate()) + '.' + p2(d.getUTCMonth() + 1); };
+const full = (t) => dm(t) + ' ' + hhmm(t);
+const tp = (s) => { if (!s) return NaN; s = String(s).trim().replace(' ', 'T'); if (!/[zZ]|[+-]\d\d:?\d\d$/.test(s)) s += 'Z'; return Date.parse(s); };
+
+/* ---------- Форматы ---------- */
+const f0 = (v) => v == null || !isFinite(v) ? '—' : Math.round(v).toString();
+const f1 = (v) => v == null || !isFinite(v) ? '—' : v.toFixed(1);
+const f2 = (v) => v == null || !isFinite(v) ? '—' : v.toFixed(2);
+const fe = (v) => { if (v == null || !isFinite(v)) return '—'; if (v >= 0.01 && v < 1e4) return v >= 100 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2); return v.toExponential(1).replace('e', '·10^').replace('^+', '^'); };
+const xcls = (f) => { if (f == null || !(f > 0)) return '—'; const L = 'ABCMX'; let i = Math.floor(Math.log10(f)) + 8; i = Math.max(0, Math.min(4, i)); const v = f / 10 ** (i - 8); return L[i] + v.toFixed(1); };
+const kpTxt = (k) => { if (k == null) return '—'; const b = Math.floor(k + 1e-6), r = k - b; return r > .5 ? (b + 1) + '−' : r > .1 ? b + '+' : String(b); };
+const kpCol = (k) => k >= 9 ? '#b0309a' : k >= 8 ? '#d43a6a' : k >= 7 ? '#e8513a' : k >= 6 ? '#f07a3a' : k >= 5 ? '#f0a35a' : k >= 4 ? '#e0c050' : '#2fbf71';
+const scCol = (n) => ['#2fbf71', '#e0c050', '#f0a35a', '#f07a3a', '#e8513a', '#b0309a'][Math.max(0, Math.min(5, +n || 0))];
+const lvl = (n) => [tr().none, tr().minor, tr().moderate, tr().strong, tr().severe, tr().extreme][+n || 0];
+
+/* ---------- Загрузка ---------- */
+const rowsOf = (d) => Array.isArray(d) && Array.isArray(d[0]) ? d.slice(1).map((r) => Object.fromEntries(d[0].map((k, i) => [k, r[i]]))) : (Array.isArray(d) ? d : []);
+const num = (v) => { const x = v == null || v === '' ? NaN : +v; return isFinite(x) && x > -9000 ? x : null; };
+async function get(path) {
+  const r = await fetch(B + path + (path.includes('?') ? '&' : '?') + '_=' + Math.floor(Date.now() / 60000), {cache: 'no-store'});
+  if (!r.ok) throw new Error(path + ': HTTP ' + r.status);
+  return r.json();
+}
+const SRC = {
+  kp: 'products/noaa-planetary-k-index.json', kpf: 'products/noaa-planetary-k-index-forecast.json', kp1: 'json/planetary_k_index_1m.json',
+  dst: 'products/kyoto-dst.json', xr: 'json/goes/primary/xrays-3-day.json', pr: 'json/goes/primary/integral-protons-3-day.json',
+  el: 'json/goes/primary/integral-electrons-3-day.json', fl: 'json/goes/primary/xray-flares-7-day.json', al: 'products/alerts.json',
+  sc: 'products/noaa-scales.json', aceP: 'json/ace/swepam/ace_swepam_1h.json', aceM: 'json/ace/mag/ace_mag_1h.json',
+  rtP: 'json/rtsw/rtsw_wind_1m.json', rtM: 'json/rtsw/rtsw_mag_1m.json'};
+
+function bin(pts, step, how) { /* pts [[t,v]] → по корзинам step мс */
+  const m = new Map();
+  for (const [t, v] of pts) { if (v == null) continue; const k = Math.floor(t / step) * step; const a = m.get(k); if (!a) m.set(k, [v, 1]); else if (how === 'max') a[0] = Math.max(a[0], v); else if (how === 'min') a[0] = Math.min(a[0], v); else { a[0] += v; a[1]++; } }
+  return [...m].sort((a, b) => a[0] - b[0]).map(([k, [v, n]]) => [k + (how === 'mean' ? step / 2 : 0), how === 'mean' ? v / n : v]);
+}
+const series = (rows, tk, vk, filt) => rows.filter((r) => !filt || filt(r)).map((r) => [tp(r[tk]), num(r[vk])]).filter((p) => isFinite(p[0]) && p[1] != null).sort((a, b) => a[0] - b[0]);
+
+function build(raw) {
+  NOW = Date.now();
+  const t0 = NOW - SPAN, in72 = (p) => p[0] >= t0 - H;
+  const d = {};
+  /* Kp: 3-часовые, наблюдённые и оценочные */
+  /* Только наблюдённые 3-часовые Kp: «estimated» в прогнозном файле — это фактически прогноз на текущие интервалы */
+  let kp = rowsOf(raw.kp).map((r) => ({t: tp(r.time_tag), v: num(r.Kp ?? r.kp ?? r.kp_index), est: false}));
+  if (!kp.length) kp = rowsOf(raw.kpf).filter((r) => r.observed === 'observed').map((r) => ({t: tp(r.time_tag), v: num(r.kp ?? r.Kp), est: false}));
+  const seen = new Map(); for (const k of kp) if (isFinite(k.t) && k.v != null && (!seen.has(k.t) || !k.est)) seen.set(k.t, k);
+  d.kp = [...seen.values()].sort((a, b) => a.t - b.t).filter((k) => k.t + 3 * H > t0);
+  d.kp1 = series(rowsOf(raw.kp1), 'time_tag', 'estimated_kp').filter(in72);
+  d.dst = series(rowsOf(raw.dst), 'time_tag', 'dst').filter(in72);
+  const xr = rowsOf(raw.xr);
+  d.xl = bin(series(xr, 'time_tag', 'flux', (r) => r.energy === '0.1-0.8nm').filter((p) => p[1] > 0), 5 * 60e3, 'max').filter(in72);
+  d.xs = bin(series(xr, 'time_tag', 'flux', (r) => r.energy === '0.05-0.4nm').filter((p) => p[1] > 0), 5 * 60e3, 'max').filter(in72);
+  const pr = rowsOf(raw.pr);
+  d.p10 = series(pr, 'time_tag', 'flux', (r) => r.energy === '>=10 MeV').filter((p) => p[1] > 0 && in72(p));
+  d.p100 = series(pr, 'time_tag', 'flux', (r) => r.energy === '>=100 MeV').filter((p) => p[1] > 0 && in72(p));
+  d.p1 = series(pr, 'time_tag', 'flux', (r) => r.energy === '>=1 MeV').filter((p) => p[1] > 0 && in72(p));
+  d.e2 = series(rowsOf(raw.el), 'time_tag', 'flux', (r) => r.energy === '>=2 MeV').filter((p) => p[1] > 0 && in72(p));
+  /* Солнечный ветер: ACE 1 ч + RTSW 1 мин (активный КА), усреднение 10 мин */
+  const okA = (r) => r.dsflag == null || +r.dsflag === 0;
+  const rtP = rowsOf(raw.rtP).filter((r) => r.active), rtM = rowsOf(raw.rtM).filter((r) => r.active);
+  const cut = (a) => a.length ? Math.min(...a.map((p) => p[0])) : Infinity;
+  const mk = (ace, rt) => { const c = cut(rt); return [...ace.filter((p) => p[0] < c), ...bin(rt, 10 * 60e3, 'mean')].filter(in72); };
+  const aceT = (p) => [p[0] + H / 2, p[1]]; /* часовые средние → середина часа */
+  d.v = mk(series(rowsOf(raw.aceP), 'time_tag', 'speed', okA).map(aceT), series(rtP, 'time_tag', 'proton_speed'));
+  d.n = mk(series(rowsOf(raw.aceP), 'time_tag', 'dens', okA).map(aceT), series(rtP, 'time_tag', 'proton_density'));
+  d.bt = mk(series(rowsOf(raw.aceM), 'time_tag', 'bt', okA).map(aceT), series(rtM, 'time_tag', 'bt'));
+  d.bz = mk(series(rowsOf(raw.aceM), 'time_tag', 'gsm_bz', okA).map(aceT), series(rtM, 'time_tag', 'bz_gsm'));
+  d.rtFrom = cut(series(rtP, 'time_tag', 'proton_speed'));
+  d.rtSrc = (rtP[0] || rtM[0] || {}).source || '';
+  /* Вспышки и оповещения */
+  d.fl = rowsOf(raw.fl).map((r) => ({b: tp(r.begin_time), m: tp(r.max_time), e: tp(r.end_time), c: r.max_class || r.current_class || '', bc: r.begin_class, f: num(r.max_xrlong), sat: r.satellite}))
+    .filter((f) => isFinite(f.b) && f.b >= t0).sort((a, b) => b.b - a.b);
+  const fl = new Map(); for (const f of d.fl) if (!fl.has(f.b) || (f.c && !fl.get(f.b).c)) fl.set(f.b, f); d.fl = [...fl.values()];
+  d.al = rowsOf(raw.al).map((r) => {
+    const msg = String(r.message || '').replace(/\r/g, '');
+    const code = (msg.match(/Message Code:\s*(\S+)/) || [])[1] || r.product_id || '';
+    const title = (msg.match(/^\s*((?:EXTENDED )?(?:ALERT|WARNING|WATCH|SUMMARY|CANCEL\w*)\b[^\n]*)/m) || [])[1] || code;
+    return {t: tp(r.issue_datetime), code, title: title.trim(), msg};
+  }).filter((a) => isFinite(a.t)).sort((a, b) => b.t - a.t);
+  d.sc = raw.sc || null;
+  return d;
+}
+
+/* ---------- Графики ---------- */
+function nice(lo, hi, n) {
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const step0 = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(step0)), e = step0 / p;
+  const step = (e >= 5 ? 10 : e >= 2 ? 5 : e >= 1 ? 2 : 1) * p;
+  return {lo: Math.floor(lo / step + 1e-9) * step, hi: Math.ceil(hi / step - 1e-9) * step, step};
+}
+function near(pts, t, tol) { /* бинарный поиск ближайшей точки */
+  let lo = 0, hi = pts.length - 1; if (hi < 0) return null;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m][0] < t) lo = m; else hi = m; }
+  const p = Math.abs(pts[lo][0] - t) <= Math.abs(pts[hi][0] - t) ? pts[lo] : pts[hi];
+  return Math.abs(p[0] - t) <= tol ? p : null;
+}
+const OBS = new Map();
+function chart(el, cfg) {
+  const draw = () => {
+    const W = el.clientWidth, Hh = el.clientHeight, L = tr();
+    const ser = cfg.series.filter((s) => s.pts && s.pts.length);
+    const bars = cfg.bars && cfg.bars.length ? cfg.bars : null;
+    if (!W) return;
+    if (!ser.length && !bars) { el.innerHTML = `<div class="nodata">${esc(lang === 'en' ? 'No data' : 'Нет данных')}</div>`; return; }
+    const t1 = NOW, t0 = NOW - SPAN;
+    const right = ser.filter((s) => s.right), leftS = ser.filter((s) => !s.right);
+    const m = {t: 10, r: right.length ? 40 : (cfg.bands ? 22 : 10), b: 22, l: cfg.log ? 48 : 38};
+    const x = (t) => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r);
+    const ph = Hh - m.t - m.b;
+    let y, ticks = [], yr = null, rticks = [];
+    const vis = (s) => s.pts.filter((p) => p[0] >= t0 - H);
+    if (cfg.log) {
+      const vals = leftS.flatMap((s) => vis(s).map((p) => p[1])).concat((cfg.thr || []).map((h) => h.v));
+      let lo = Math.floor(Math.log10(Math.min(...vals))), hi = Math.ceil(Math.log10(Math.max(...vals)));
+      if (cfg.yMin != null) lo = Math.min(lo, cfg.yMin); if (cfg.yMax != null) hi = Math.max(hi, cfg.yMax); if (hi <= lo) hi = lo + 1;
+      y = (v) => Hh - m.b - (Math.log10(Math.max(v, 10 ** lo)) - lo) / (hi - lo) * ph;
+      for (let e = lo; e <= hi; e++) ticks.push([10 ** e, '10' + String(e).replace(/-/g, '⁻').replace(/\d/g, (c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c])]);
+    } else {
+      let vals = leftS.flatMap((s) => vis(s).map((p) => p[1]));
+      if (bars) vals = vals.concat(bars.map((b) => b.v));
+      vals = vals.concat((cfg.thr || []).filter((h) => h.force).map((h) => h.v));
+      let lo = Math.min(...vals), hi = Math.max(...vals);
+      if (cfg.zero) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
+      if (cfg.yMin != null) lo = Math.min(lo, cfg.yMin); if (cfg.yMax != null) hi = Math.max(hi, cfg.yMax);
+      const sc = nice(lo, hi, W < 520 ? 3 : 4);
+      y = (v) => Hh - m.b - (v - sc.lo) / (sc.hi - sc.lo) * ph;
+      for (let v = sc.lo; v <= sc.hi + 1e-9; v += sc.step) ticks.push([v, String(+v.toFixed(2))]);
+    }
+    if (right.length) {
+      const vals = right.flatMap((s) => vis(s).map((p) => p[1]));
+      const sc = nice(0, Math.max(...vals, 1), W < 520 ? 3 : 4);
+      yr = (v) => Hh - m.b - (v - sc.lo) / (sc.hi - sc.lo) * ph;
+      for (let v = sc.lo; v <= sc.hi + 1e-9; v += sc.step) rticks.push([v, String(+v.toFixed(1))]);
+    }
+    let s = '';
+    for (const [v, lab] of ticks) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${lab}</text>`;
+    for (const [v, lab] of rticks) s += `<text x="${W - m.r + 6}" y="${yr(v) + 4}">${lab}</text>`;
+    if (cfg.bands) for (const [v, lab] of cfg.bands) { const yy = (y(v) + y(v * 10)) / 2; if (yy > m.t && yy < Hh - m.b) s += `<text class="band" x="${W - m.r + 6}" y="${yy + 4}">${lab}</text>`; }
+    /* Ось времени: шаг 6 или 12 ч */
+    const stepH = W < 520 ? 12 : 6, off = OFF();
+    for (let t = Math.ceil((t0 + off) / (stepH * H)) * stepH * H - off; t <= t1; t += stepH * H) {
+      const hh = sh(t).getUTCHours();
+      s += `<line x1="${x(t)}" x2="${x(t)}" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--grid)" stroke-dasharray="${hh === 0 ? '' : '2 4'}"/><text x="${x(t)}" y="${Hh - m.b + 15}" text-anchor="middle">${hh === 0 ? dm(t) : p2(hh) + ':00'}</text>`;
+    }
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Hh - m.b}" y2="${Hh - m.b}" stroke="var(--axis)"/>`;
+    if (cfg.zero && !cfg.log) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--axis)"/>`;
+    for (const h of cfg.thr || []) { const yy = y(h.v); if (yy >= m.t - 1 && yy <= Hh - m.b) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${yy}" y2="${yy}" stroke="${h.color}" stroke-dasharray="5 4" opacity=".8"/><text x="${m.l + 4}" y="${yy - 4}" style="fill:${h.color}">${esc(h.lab)}</text>`; }
+    const gid = el.id;
+    let defs = `<filter id="gl-${gid}" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+    defs += `<pattern id="ht-${gid}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="rgba(255,255,255,0)"/><line x1="0" y1="0" x2="0" y2="5" stroke="rgba(11,18,25,.55)" stroke-width="2"/></pattern>`;
+    if (bars) {
+      const bw = (x(3 * H) - x(0));
+      for (const b of bars) {
+        const xa = Math.max(m.l, x(b.t) + 1), xb = Math.min(W - m.r, x(b.t) + bw - 1); if (xb <= xa) continue;
+        const yy = y(Math.max(b.v, 0.05));
+        s += `<rect x="${xa.toFixed(1)}" y="${yy.toFixed(1)}" width="${(xb - xa).toFixed(1)}" height="${(Hh - m.b - yy).toFixed(1)}" rx="2" fill="${kpCol(b.v)}" opacity="${b.est ? .55 : .9}"/>`;
+        if (b.est) s += `<rect x="${xa.toFixed(1)}" y="${yy.toFixed(1)}" width="${(xb - xa).toFixed(1)}" height="${(Hh - m.b - yy).toFixed(1)}" fill="url(#ht-${gid})"/>`;
+      }
+    }
+    ser.forEach((se, i) => {
+      const Y = se.right ? yr : y, gap = se.gap || 3 * H;
+      defs += `<linearGradient id="ar-${gid}-${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${se.color};stop-opacity:.32"/><stop offset="1" style="stop-color:${se.color};stop-opacity:0"/></linearGradient>`;
+      const segs = []; let cur = [], prev = null;
+      for (const [t, v] of se.pts) { if (t < t0 - H) continue; if (prev != null && t - prev > gap) { segs.push(cur); cur = []; } cur.push([Math.max(m.l, x(t)), Y(v)]); prev = t; }
+      if (cur.length) segs.push(cur);
+      const P = (g) => g.map((p, j) => (j ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+      if (se.area) for (const g of segs) if (g.length > 1) { const base = cfg.log || !cfg.zero ? Hh - m.b : y(0); s += `<path d="${P(g)}L${g[g.length - 1][0].toFixed(1)} ${base}L${g[0][0].toFixed(1)} ${base}Z" fill="url(#ar-${gid}-${i})"/>`; }
+      s += `<path d="${segs.map(P).join('')}" fill="none" stroke="${se.color}" stroke-width="${se.w || 2}" stroke-linejoin="round" stroke-linecap="round" ${se.dash ? `stroke-dasharray="${se.dash}"` : ''} filter="url(#gl-${gid})"/>`;
+      for (const g of segs) if (g.length === 1) s += `<circle cx="${g[0][0]}" cy="${g[0][1]}" r="2.5" fill="${se.color}"/>`;
+    });
+    s += `<line class="rule" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--axis)" visibility="hidden"/><rect class="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${Hh - m.t - m.b}" fill="transparent"/>`;
+    el.innerHTML = `<svg role="img" aria-label="${esc(el.closest('.card').querySelector('h3').textContent)}"><defs>${defs}</defs>${s}</svg><div class="tip" hidden></div>`;
+    const svg = el.firstChild, tip = el.lastChild, rule = svg.querySelector('.rule'), hit = svg.querySelector('.hit');
+    const move = (ev) => {
+      const px = ev.clientX - svg.getBoundingClientRect().left;
+      const t = t0 + (px - m.l) / (W - m.l - m.r) * (t1 - t0);
+      rule.setAttribute('x1', px); rule.setAttribute('x2', px); rule.setAttribute('visibility', 'visible');
+      let h = `<b>${esc(full(t))}</b>`;
+      if (bars) { const b = bars.find((b) => t >= b.t && t < b.t + 3 * H); if (b) h += `<div><span style="color:${kpCol(b.v)}">Kp ${esc(hhmm(b.t))}–${esc(hhmm(b.t + 3 * H))}:</span> ${esc(kpTxt(b.v))} (${f2(b.v)})${b.est ? ' <span class="m">' + esc(L.est) + '</span>' : ''}</div>`; }
+      for (const se of ser) { const p = near(se.pts, t, se.tol || 40 * 60e3); h += `<div><span style="color:${se.color}">${esc(se.lab)}:</span> ${esc(p ? (se.f || f1)(p[1]) + (se.u ? ' ' + se.u : '') : '—')}</div>`; }
+      tip.innerHTML = h; tip.hidden = false;
+      const tw = tip.offsetWidth; tip.style.left = (px + 12 + tw > W ? px - tw - 12 : px + 12) + 'px'; tip.style.top = m.t + 'px';
+    };
+    hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move);
+    hit.addEventListener('pointerleave', () => { tip.hidden = true; rule.setAttribute('visibility', 'hidden'); });
+  };
+  draw();
+  if (!OBS.has(el)) new ResizeObserver(() => OBS.get(el)()).observe(el);
+  OBS.set(el, draw);
+}
+const keys = (id, items) => { $(id).innerHTML = items.map(([c, l, dash]) => `<span><span class="sw" style="background:${dash ? 'repeating-linear-gradient(90deg,' + c + ' 0 4px,transparent 4px 7px)' : c}"></span>${esc(l)}</span>`).join(''); };
+
+/* ---------- Отрисовка ---------- */
+const last = (a) => a && a.length ? a[a.length - 1] : null;
+const maxOf = (a) => a && a.length ? a.reduce((m, p) => p[1] > m[1] ? p : m) : null;
+const minOf = (a) => a && a.length ? a.reduce((m, p) => p[1] < m[1] ? p : m) : null;
+function render() {
+  const L = tr();
+  document.documentElement.classList.toggle('en', lang === 'en');
+  document.documentElement.lang = lang;
+  document.title = lang === 'en' ? 'Space weather (NOAA SWPC)' : 'Космическая погода (NOAA SWPC)';
+  for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', b.dataset.lang === lang);
+  for (const b of document.querySelectorAll('[data-tz]')) b.setAttribute('aria-pressed', b.dataset.tz === tz);
+  for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
+  const errTxt = ERR.length ? ` · <span class="err">${esc(L.fail)}: ${esc(ERR.join('; '))}</span>` : '';
+  if (!D) { $('meta').innerHTML = esc(L.loading) + errTxt; return; }
+  $('meta').innerHTML = `${esc(L.upd)}: ${esc(full(LOADED))} (${esc(tz === 'loc' ? L.loc : L.utc)}) · ${esc(L.src)} · ${esc(full(NOW - SPAN))} – ${esc(full(NOW))}` + errTxt;
+  renderScales(); renderTiles(); renderCharts(); renderTable();
+}
+function renderScales() {
+  const L = tr(), sc = D.sc;
+  if (!sc || !sc['0']) { $('scales').innerHTML = ''; return; }
+  const now = sc['0'], days = ['1', '2', '3'].map((k) => sc[k]).filter(Boolean);
+  const dayLab = (o) => { const t = Date.parse(o.DateStamp + 'T00:00:00Z'); return isFinite(t) ? dm(t - OFF()) .slice(0, 5) : o.DateStamp; };
+  const dd = (o) => { const t = Date.parse(o.DateStamp + 'T12:00:00Z'); return p2(new Date(t).getUTCDate()) + '.' + p2(new Date(t).getUTCMonth() + 1); };
+  const card = (k, nm, fc) => { const n = +(now[k] && now[k].Scale) || 0; return `<div class="scale"><div class="badge" style="background:${scCol(n)}">${k}${n}</div><div><div class="nm">${esc(nm)}</div><div class="ds">${esc(L.now)}: ${esc(lvl(n))}</div><div class="fc">${fc}</div></div></div>`; };
+  const fcG = days.map((o) => `<span>${esc(dd(o))}: <b style="color:${scCol(o.G && o.G.Scale)}">G${esc(+(o.G && o.G.Scale) || 0)}</b></span>`).join('');
+  const fcR = days.map((o) => `<span>${esc(dd(o))}: <b>${esc((o.R && o.R.MinorProb) ?? '—')}% / ${esc((o.R && o.R.MajorProb) ?? '—')}%</b></span>`).join('');
+  const fcS = days.map((o) => `<span>${esc(dd(o))}: <b>${esc((o.S && o.S.Prob) ?? '—')}%</b></span>`).join('');
+  $('scales').innerHTML = card('G', L.G, `<span>${esc(L.fcG)}</span>` + fcG) + card('S', L.S, `<span>${esc(L.fcS)}</span>` + fcS) + card('R', L.R, `<span>${esc(L.fcR)}</span>` + fcR);
+}
+function tile(k, v, u, x, col) { return `<div class="tile"><div class="k">${esc(k)}</div><div class="v"${col ? ` style="color:${col}"` : ''}>${esc(v)}${u ? ` <small>${esc(u)}</small>` : ''}</div><div class="x">${x}</div></div>`; }
+function renderTiles() {
+  const L = tr(), kpL = last(D.kp), kp1 = last(D.kp1), kpMax = D.kp.length ? Math.max(...D.kp.map((k) => k.v)) : null;
+  const xl = last(D.xl), xlMax = maxOf(D.xl), v = last(D.v), n = last(D.n), bz = last(D.bz), bt = last(D.bt), bzMin = minOf(D.bz);
+  const p10 = last(D.p10), p10M = maxOf(D.p10), e2 = last(D.e2), e2M = maxOf(D.e2), dst = last(D.dst), dstMin = minOf(D.dst), vMax = maxOf(D.v);
+  const mx = D.fl.filter((f) => /^[MX]/.test(f.c)).length;
+  const at = (p) => p ? esc(hhmm(p[0])) : '';
+  $('tiles').innerHTML = [
+    tile(L.tKp, kp1 ? kpTxt(kp1[1]) : kpL ? kpTxt(kpL.v) : '—', '', `${kp1 ? esc(L.est1) + ' ' + at(kp1) : ''}<br>${esc(L.last3)}${kpL ? ` (${esc(hhmm(kpL.t))}–${esc(hhmm(kpL.t + 3 * H))})` : ''}: ${kpL ? esc(kpTxt(kpL.v)) : '—'}<br>${esc(L.max72)}: ${kpMax == null ? '—' : esc(kpTxt(kpMax))}`, kp1 ? kpCol(kp1[1]) : kpL ? kpCol(kpL.v) : null),
+    tile(L.tX, xl ? xcls(xl[1]) : '—', '', `${at(xl)} · ${esc(L.max72)}: ${xlMax ? esc(xcls(xlMax[1])) : '—'}<br>${esc(L.flares72)}: ${mx}`, xl && xl[1] >= 1e-5 ? 'var(--haz)' : null),
+    tile(L.tV, v ? f0(v[1]) : '—', L.kms, `${esc(L.n)}: ${n ? f1(n[1]) : '—'} ${esc(L.cm3)}<br>${esc(L.max72)}: ${vMax ? f0(vMax[1]) : '—'} ${esc(L.kms)}`, v && v[1] >= 600 ? 'var(--c3)' : null),
+    tile(L.tBz, bz ? f1(bz[1]) : '—', L.nT, `Bt: ${bt ? f1(bt[1]) : '—'} ${esc(L.nT)}<br>${esc(L.min72)}: ${bzMin ? f1(bzMin[1]) : '—'} ${esc(L.nT)}`, bz && bz[1] <= -10 ? 'var(--haz)' : null),
+    tile(L.tDst, dst ? f0(dst[1]) : '—', L.nT, `${at(dst)} · ${esc(L.min72)}: ${dstMin ? f0(dstMin[1]) : '—'}`, dst && dst[1] <= -50 ? 'var(--c3)' : null),
+    tile(L.tP, p10 ? fe(p10[1]) : '—', L.pfu, `${esc(L.max72)}: ${p10M ? esc(fe(p10M[1])) : '—'} · S1 = 10`, p10 && p10[1] >= 10 ? 'var(--haz)' : null),
+    tile(L.tE, e2 ? fe(e2[1]) : '—', L.pfu, `${esc(L.max72)}: ${e2M ? esc(fe(e2M[1])) : '—'} · ${esc(L.thr)} 1000`, e2 && e2[1] >= 1000 ? 'var(--c3)' : null),
+  ].join('');
+}
+function renderCharts() {
+  const L = tr();
+  keys('k-kp', [['#2fbf71', 'Kp < 4'], ['#e0c050', '4'], ['#f0a35a', '5 (G1)'], ['#f07a3a', '6 (G2)'], ['#e8513a', '≥7 (G3+)'], ['var(--acc)', L.kpe]]);
+  chart($('c-kp'), {bars: D.kp, series: [{pts: D.kp1, color: 'var(--acc)', lab: L.kpe, f: f2, w: 1.6, gap: 10 * 60e3, tol: 5 * 60e3}], yMin: 0, yMax: 9, thr: [{v: 5, lab: 'G1', color: '#f0a35a', force: true}]});
+  keys('k-dst', [['var(--main)', L.dst]]);
+  chart($('c-dst'), {series: [{pts: D.dst, color: 'var(--main)', lab: 'Dst', u: L.nT, f: f0, area: false, w: 2.4}], zero: true, thr: [{v: -50, lab: '−50', color: '#f0a35a', force: false}]});
+  keys('k-xr', [['var(--c3)', L.xl], ['var(--c4)', L.xs]]);
+  chart($('c-xr'), {log: true, yMin: -9, yMax: -3, series: [{pts: D.xl, color: 'var(--c3)', lab: L.xl, f: (v) => v.toExponential(2) + ' (' + xcls(v) + ')', tol: 10 * 60e3, gap: 30 * 60e3}, {pts: D.xs, color: 'var(--c4)', lab: L.xs, f: (v) => v.toExponential(2), tol: 10 * 60e3, w: 1.4, gap: 30 * 60e3}],
+    bands: [[1e-8, 'A'], [1e-7, 'B'], [1e-6, 'C'], [1e-5, 'M'], [1e-4, 'X']], thr: [{v: 1e-5, lab: 'R1', color: '#f0a35a'}]});
+  keys('k-pr', [['var(--c3)', L.p10], ['var(--haz)', L.p100], ['var(--c2)', L.p1]]);
+  chart($('c-pr'), {log: true, yMin: -1, yMax: 2, series: [{pts: D.p1, color: 'var(--c2)', lab: L.p1, f: fe, u: 'pfu', w: 1.4, tol: 10 * 60e3, gap: 30 * 60e3}, {pts: D.p10, color: 'var(--c3)', lab: L.p10, f: fe, u: 'pfu', tol: 10 * 60e3, gap: 30 * 60e3}, {pts: D.p100, color: 'var(--haz)', lab: L.p100, f: fe, u: 'pfu', w: 1.4, tol: 10 * 60e3, gap: 30 * 60e3}],
+    thr: [{v: 10, lab: 'S1 (≥10 MeV)', color: '#f0a35a'}]});
+  keys('k-sw', [['var(--main)', `${L.v}, ${L.kms}`], ['var(--c2)', `${L.n}, ${L.cm3} (${lang === 'en' ? 'right axis' : 'правая ось'})`]]);
+  chart($('c-sw'), {series: [{pts: D.v, color: 'var(--main)', lab: L.v, u: L.kms, f: f0, area: true, w: 2.2, tol: 40 * 60e3}, {pts: D.n, color: 'var(--c2)', lab: L.n, u: L.cm3, f: f1, right: true, w: 1.4, tol: 40 * 60e3}], yMin: 250, yMax: 500});
+  keys('k-mag', [['var(--fg)', 'Bt'], ['var(--haz)', 'Bz (GSM)']]);
+  chart($('c-mag'), {zero: true, series: [{pts: D.bt, color: '#d8dde2', lab: 'Bt', u: L.nT, f: f1, w: 1.6, tol: 40 * 60e3}, {pts: D.bz, color: 'var(--haz)', lab: 'Bz', u: L.nT, f: f1, w: 2.2, tol: 40 * 60e3}], yMin: -5, yMax: 5});
+  keys('k-el', [['var(--c4)', L.e2]]);
+  chart($('c-el'), {log: true, yMin: 0, yMax: 4, series: [{pts: D.e2, color: 'var(--c4)', lab: L.e2, f: fe, u: 'pfu', area: true, tol: 10 * 60e3, gap: 30 * 60e3}], thr: [{v: 1000, lab: '1000 pfu', color: '#f0a35a'}]});
+}
+function hourly() {
+  const end = Math.floor(NOW / H) * H, rows = [];
+  const agg = (pts, a, b, how) => { const v = pts.filter((p) => p[0] >= a && p[0] < b).map((p) => p[1]); if (!v.length) return null; return how === 'max' ? Math.max(...v) : how === 'min' ? Math.min(...v) : v.reduce((s, x) => s + x, 0) / v.length; };
+  for (let h = end; h > NOW - SPAN - 1; h -= H) {
+    const a = h, b = h + H, kp = D.kp.find((k) => a >= k.t && a < k.t + 3 * H);
+    const dst = D.dst.find((p) => p[0] === b) || D.dst.find((p) => p[0] >= a && p[0] <= b);
+    rows.push({t: a, kp, kpe: kp ? null : agg(D.kp1, a, b, 'max'), dst: dst ? dst[1] : null, x: agg(D.xl, a, b, 'max'), p: agg(D.p10, a, b, 'max'), e: agg(D.e2, a, b, 'max'),
+      v: agg(D.v, a, b, 'mean'), n: agg(D.n, a, b, 'mean'), bt: agg(D.bt, a, b, 'mean'), bz: agg(D.bz, a, b, 'min')});
+  }
+  return rows;
+}
+function renderTable() {
+  const L = tr();
+  const in72 = D.al.filter((a) => a.t >= NOW - SPAN);
+  $('n-alerts').textContent = `(${in72.length})`; $('n-flares').textContent = `(${D.fl.length})`;
+  let h = '';
+  if (tab === 'hours') {
+    $('tab-note').textContent = L.hoursNote + ' ' + (lang === 'en' ? 'Times are hour starts' : 'Время — начало часа') + ` (${tz === 'loc' ? L.loc : L.utc}).`;
+    const c = (cls, v) => `<td${cls ? ` class="${cls}"` : ''}>${v}</td>`;
+    h = `<table><thead><tr><th class="l">${esc(L.time)}</th><th>Kp</th><th>Dst, ${esc(L.nT)}</th><th>${esc(L.xr)}</th><th>${esc(L.pr)}</th><th>${esc(L.el)}</th><th>${esc(L.vv)}</th><th>${esc(L.nn)}</th><th>${esc(L.btt)}</th><th>${esc(L.bzz)}</th></tr></thead><tbody>`;
+    for (const r of hourly()) {
+      const kv = r.kp ? r.kp.v : r.kpe;
+      h += `<tr><td class="l">${esc(full(r.t))}</td>`
+        + c(kv == null ? '' : kv >= 7 ? 'hi3' : kv >= 5 ? 'hi2' : kv >= 4 ? 'hi1' : '', kv == null ? '—' : esc(kpTxt(kv)) + (r.kp ? '' : '*'))
+        + c(r.dst == null ? '' : r.dst <= -100 ? 'hi3' : r.dst <= -50 ? 'hi2' : r.dst <= -30 ? 'hi1' : '', f0(r.dst))
+        + c(r.x == null ? '' : r.x >= 1e-4 ? 'hi3' : r.x >= 1e-5 ? 'hi2' : r.x >= 1e-6 ? '' : '', esc(xcls(r.x)))
+        + c(r.p == null ? '' : r.p >= 100 ? 'hi3' : r.p >= 10 ? 'hi2' : '', esc(fe(r.p)))
+        + c(r.e == null ? '' : r.e >= 1000 ? 'hi2' : '', esc(fe(r.e)))
+        + c(r.v == null ? '' : r.v >= 700 ? 'hi3' : r.v >= 500 ? 'hi1' : '', f0(r.v))
+        + c(r.n == null ? '' : r.n >= 20 ? 'hi1' : '', f1(r.n))
+        + c(r.bt == null ? '' : r.bt >= 20 ? 'hi2' : r.bt >= 10 ? 'hi1' : '', f1(r.bt))
+        + c(r.bz == null ? '' : r.bz <= -20 ? 'hi3' : r.bz <= -10 ? 'hi2' : r.bz <= -5 ? 'hi1' : '', f1(r.bz)) + '</tr>';
+    }
+    h += '</tbody></table>';
+    $('tab-note').textContent += lang === 'en' ? ' * Kp not yet observed: maximum of the 1-minute estimate.' : ' * наблюдённого Kp ещё нет: максимум минутной оценки.';
+  } else if (tab === 'alerts') {
+    const list = in72.length ? in72 : D.al.slice(0, 5);
+    $('tab-note').textContent = in72.length ? L.alertsNote : L.noAlerts;
+    h = `<table><thead><tr><th class="l">${esc(L.issued)}</th><th class="l">${esc(L.code)}</th><th class="l">${esc(L.message)}</th></tr></thead><tbody>`
+      + list.map((a) => `<tr><td class="l">${esc(full(a.t))}</td><td class="l"><span class="code">${esc(a.code)}</span></td><td class="l msg"><details><summary>${esc(a.title)}</summary><pre>${esc(a.msg.trim())}</pre></details></td></tr>`).join('') + '</tbody></table>';
+  } else {
+    $('tab-note').textContent = D.fl.length ? L.flaresNote : L.noFlares;
+    h = `<table><thead><tr><th class="l">${esc(L.begin)}</th><th>${esc(L.max)}</th><th>${esc(L.end)}</th><th>${esc(L.cls)}</th><th>${esc(L.sat)}</th></tr></thead><tbody>`
+      + D.fl.map((f) => { const c = f.c || '—'; return `<tr><td class="l">${esc(full(f.b))}</td><td>${isFinite(f.m) ? esc(hhmm(f.m)) : '—'}</td><td>${isFinite(f.e) ? esc(hhmm(f.e)) : esc(L.going)}</td>`
+        + `<td class="${/^X/.test(c) ? 'hi3' : /^M/.test(c) ? 'hi2' : ''}">${esc(c)}</td><td>GOES-${esc(f.sat ?? '')}</td></tr>`; }).join('') + '</tbody></table>';
+  }
+  $('tbl').innerHTML = h;
+}
+
+async function load() {
+  const keysArr = Object.keys(SRC);
+  const res = await Promise.allSettled(keysArr.map((k) => get(SRC[k])));
+  const raw = {}; ERR = [];
+  res.forEach((r, i) => { if (r.status === 'fulfilled') raw[keysArr[i]] = r.value; else ERR.push(keysArr[i]); });
+  if (ERR.length === keysArr.length) { render(); return; }
+  try { D = build(raw); LOADED = Date.now(); } catch (e) { ERR.push(String(e.message || e)); }
+  render();
+}
+for (const b of document.querySelectorAll('[data-lang]')) b.addEventListener('click', () => { lang = b.dataset.lang; setQ('lang', lang); render(); });
+for (const b of document.querySelectorAll('[data-tz]')) b.addEventListener('click', () => { tz = b.dataset.tz; setQ('tz', tz); render(); });
+for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('click', () => { tab = b.dataset.tab; render(); });
+function setQ(k, v) { try { const u = new URL(location.href); u.searchParams.set(k, v); history.replaceState(null, '', u); } catch (e) {} }
+render();
+load();
+setInterval(load, 5 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (LOADED || 0) > 2 * 60e3) load(); });
+}
+</script>
+</body>
+</html>
