@@ -86,6 +86,19 @@ td.msg details summary { cursor: pointer; }
 td.msg pre { white-space: pre-wrap; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cfd6dd; margin: 8px 0 4px; max-width: 90ch; }
 .code { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--acc); }
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 34px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: ""; width: 9px; height: 9px; border-right: 2px solid var(--mut); border-bottom: 2px solid var(--mut); transform: rotate(-45deg); transition: transform .2s; flex-shrink: 0; margin: 0 2px; }
+details.fold[open] > summary::before { transform: rotate(45deg); }
+details.fold > summary .hint { color: var(--mut); font-size: 12.5px; font-weight: 400; }
+details.fold > .body { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+.chk { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--fg); cursor: pointer; user-select: none; min-height: 34px; }
+.chk input { width: 18px; height: 18px; accent-color: var(--acc); margin: 0; cursor: pointer; }
+.fcgrid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 900px) { .fcgrid { grid-template-columns: minmax(0, 1fr); } }
+.fct { border: 1px solid var(--line); border-radius: 10px; overflow: auto; }
+.fct td.g { font-weight: 700; }
 .foot { border-top: 1px solid var(--line); padding-top: 14px; font-size: 12px; color: var(--mut); line-height: 1.6; }
 .foot p { margin: 0 0 6px; max-width: 100ch; }
 .err { color: var(--haz); }
@@ -138,17 +151,38 @@ td.msg pre { white-space: pre-wrap; font: 12px/1.45 ui-monospace, SFMono-Regular
   </section>
 
   <section class="sec">
-    <h2><span data-l="ru">Таблицы за 72 часа</span><span data-l="en" lang="en">Tables for 72 hours</span></h2>
+    <details class="fold" id="fold-fc" open>
+      <summary><h2><span data-l="ru">Прогноз NOAA на 3 дня</span><span data-l="en" lang="en">NOAA 3-day forecast</span></h2></summary>
+      <div class="body">
+        <div class="fcgrid">
+          <div class="card"><h3><span data-l="ru">Прогноз индекса Kp по 3-часовым интервалам</span><span data-l="en" lang="en">Kp index forecast by 3-hour intervals</span></h3>
+            <div class="keys" id="k-kpf"></div><div class="fig" id="c-kpf"></div></div>
+          <div class="card"><h3><span data-l="ru">По суткам (UTC)</span><span data-l="en" lang="en">By day (UTC)</span></h3>
+            <div class="fct" id="fc-tbl"></div><p class="sub" style="font-size:12.5px" id="fc-note"></p></div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <section class="sec">
+    <details class="fold" id="fold-tbl" open>
+    <summary><h2><span data-l="ru">Таблицы за 72 часа</span><span data-l="en" lang="en">Tables for 72 hours</span></h2></summary>
+    <div class="body">
+    <div class="bar">
     <div class="tabs seg" role="tablist" style="align-self:flex-start">
       <button type="button" data-tab="hours" aria-pressed="true"><span data-l="ru">По часам</span><span data-l="en" lang="en">Hourly</span></button><button type="button" data-tab="alerts" aria-pressed="false"><span data-l="ru">Оповещения</span><span data-l="en" lang="en">Alerts</span> <span id="n-alerts"></span></button><button type="button" data-tab="flares" aria-pressed="false"><span data-l="ru">Вспышки</span><span data-l="en" lang="en">Flares</span> <span id="n-flares"></span></button>
     </div>
+    <label class="chk"><input type="checkbox" id="minor" checked><span data-l="ru">Показывать незначительные явления</span><span data-l="en" lang="en">Show minor events</span></label>
+    </div>
     <p class="sub" id="tab-note"></p>
     <div class="scroll" id="tbl"></div>
+    </div>
+    </details>
   </section>
 
   <footer class="foot">
-    <p data-l="ru">Данные берутся напрямую с сервера NOAA SWPC (services.swpc.noaa.gov) при каждом открытии страницы и обновляются каждые 5 минут. Kp — планетарный индекс (наблюдённый и оценочный), Dst — Киото (оперативный), рентген, протоны и электроны — основной спутник GOES, солнечный ветер — часовые данные ACE, за последние сутки заменённые минутными данными RTSW (активный спутник: DSCOVR, ACE, SOLAR-1 или IMAP), усреднёнными за 10 мин. Оповещения — те же сообщения SWPC, что приходят по почте (ALERT, WARNING, WATCH, SUMMARY).</p>
-    <p data-l="en" lang="en">Data are fetched straight from NOAA SWPC (services.swpc.noaa.gov) each time the page opens and refreshed every 5 minutes. Kp is the planetary index (observed and estimated), Dst is Kyoto quick-look, X-rays, protons and electrons come from the primary GOES satellite, and solar wind is hourly ACE data, replaced over the last day by 1-minute RTSW data (active spacecraft: DSCOVR, ACE, SOLAR-1 or IMAP) averaged over 10 minutes. Alerts are the same SWPC messages sent by e-mail (ALERT, WARNING, WATCH, SUMMARY).</p>
+    <p data-l="ru">Данные берутся напрямую с сервера NOAA SWPC (services.swpc.noaa.gov) при каждом открытии страницы и обновляются каждые 5 минут. Kp — планетарный индекс (наблюдённый и оценочный), Dst — Киото (оперативный), рентген, протоны и электроны — основной спутник GOES, солнечный ветер — часовые данные ACE, за последние сутки заменённые минутными данными RTSW (активный спутник: DSCOVR, ACE, SOLAR-1 или IMAP), усреднёнными за 10 мин. Оповещения — те же сообщения SWPC, что приходят по почте (ALERT, WARNING, WATCH, SUMMARY). Незначительными считаются: вспышки слабее класса M, оповещения о радиовсплесках II и IV типа и 10 см, о K-индексе 4 (ниже бури G1) и о потоке электронов ≥2 МэВ, а в почасовой таблице — часы без превышения порогов.</p>
+    <p data-l="en" lang="en">Data are fetched straight from NOAA SWPC (services.swpc.noaa.gov) each time the page opens and refreshed every 5 minutes. Kp is the planetary index (observed and estimated), Dst is Kyoto quick-look, X-rays, protons and electrons come from the primary GOES satellite, and solar wind is hourly ACE data, replaced over the last day by 1-minute RTSW data (active spacecraft: DSCOVR, ACE, SOLAR-1 or IMAP) averaged over 10 minutes. Alerts are the same SWPC messages sent by e-mail (ALERT, WARNING, WATCH, SUMMARY). Minor events are flares below M class; alerts on Type II/IV and 10 cm radio bursts, K-index 4 (below G1) and ≥2 MeV electron flux; and, in the hourly table, hours with no threshold exceeded.</p>
     <p><span data-l="ru">Пороги:</span><span data-l="en" lang="en">Thresholds:</span> Kp 5 = G1, 6 = G2, 7 = G3, 8 = G4, 9 = G5; X-ray M1 (10⁻⁵) = R1, X1 (10⁻⁴) = R3; <span data-l="ru">протоны ≥10 МэВ</span><span data-l="en" lang="en">protons ≥10 MeV</span> 10 pfu = S1, 100 = S2; <span data-l="ru">электроны ≥2 МэВ</span><span data-l="en" lang="en">electrons ≥2 MeV</span> 1000 pfu. <a href="https://www.swpc.noaa.gov/noaa-scales-explanation" target="_blank" rel="noopener">NOAA Space Weather Scales</a></p>
   </footer>
 </div>
@@ -163,6 +197,8 @@ const qs = new URLSearchParams(location.search);
 let lang = qs.get('lang') === 'en' ? 'en' : 'ru';
 let tz = qs.get('tz') === 'loc' ? 'loc' : 'utc';
 let tab = 'hours';
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem('swpc.' + k); localStorage.setItem('swpc.' + k, v); } catch (e) { return null; } };
+let showMinor = LS('minor') !== '0';
 let D = null, ERR = [], NOW = Date.now(), LOADED = null;
 
 const T = {
@@ -228,7 +264,7 @@ const SRC = {
   dst: 'products/kyoto-dst.json', xr: 'json/goes/primary/xrays-3-day.json', pr: 'json/goes/primary/integral-protons-3-day.json',
   el: 'json/goes/primary/integral-electrons-3-day.json', fl: 'json/goes/primary/xray-flares-7-day.json', al: 'products/alerts.json',
   sc: 'products/noaa-scales.json', aceP: 'json/ace/swepam/ace_swepam_1h.json', aceM: 'json/ace/mag/ace_mag_1h.json',
-  rtP: 'json/rtsw/rtsw_wind_1m.json', rtM: 'json/rtsw/rtsw_mag_1m.json'};
+  rtP: 'json/rtsw/rtsw_wind_1m.json', rtM: 'json/rtsw/rtsw_mag_1m.json', sp: 'json/solar_probabilities.json'};
 
 function bin(pts, step, how) { /* pts [[t,v]] → по корзинам step мс */
   const m = new Map();
@@ -280,6 +316,10 @@ function build(raw) {
     return {t: tp(r.issue_datetime), code, title: title.trim(), msg};
   }).filter((a) => isFinite(a.t)).sort((a, b) => b.t - a.t);
   d.sc = raw.sc || null;
+  /* Прогноз Kp: всё, что не «observed» и ещё не закончилось */
+  d.kpf = rowsOf(raw.kpf).filter((r) => r.observed !== 'observed').map((r) => ({t: tp(r.time_tag), v: num(r.kp ?? r.Kp), est: false}))
+    .filter((k) => isFinite(k.t) && k.v != null && k.t + 3 * H > NOW).sort((a, b) => a.t - b.t);
+  d.sp = rowsOf(raw.sp).filter((r) => r.date).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] || null;
   return d;
 }
 
@@ -304,7 +344,7 @@ function chart(el, cfg) {
     const bars = cfg.bars && cfg.bars.length ? cfg.bars : null;
     if (!W) return;
     if (!ser.length && !bars) { el.innerHTML = `<div class="nodata">${esc(lang === 'en' ? 'No data' : 'Нет данных')}</div>`; return; }
-    const t1 = NOW, t0 = NOW - SPAN;
+    const t0 = cfg.range ? cfg.range[0] : NOW - SPAN, t1 = cfg.range ? cfg.range[1] : NOW;
     const right = ser.filter((s) => s.right), leftS = ser.filter((s) => !s.right);
     const m = {t: 10, r: right.length ? 40 : (cfg.bands ? 22 : 10), b: 22, l: cfg.log ? 48 : 38};
     const x = (t) => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r);
@@ -339,7 +379,7 @@ function chart(el, cfg) {
     for (const [v, lab] of rticks) s += `<text x="${W - m.r + 6}" y="${yr(v) + 4}">${lab}</text>`;
     if (cfg.bands) for (const [v, lab] of cfg.bands) { const yy = (y(v) + y(v * 10)) / 2; if (yy > m.t && yy < Hh - m.b) s += `<text class="band" x="${W - m.r + 6}" y="${yy + 4}">${lab}</text>`; }
     /* Ось времени: шаг 6 или 12 ч */
-    const stepH = W < 520 ? 12 : 6, off = OFF();
+    const stepH = (t1 - t0) / H > 30 ? (W < 520 ? 12 : 6) : 3, off = OFF();
     for (let t = Math.ceil((t0 + off) / (stepH * H)) * stepH * H - off; t <= t1; t += stepH * H) {
       const hh = sh(t).getUTCHours();
       s += `<line x1="${x(t)}" x2="${x(t)}" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--grid)" stroke-dasharray="${hh === 0 ? '' : '2 4'}"/><text x="${x(t)}" y="${Hh - m.b + 15}" text-anchor="middle">${hh === 0 ? dm(t) : p2(hh) + ':00'}</text>`;
@@ -378,7 +418,7 @@ function chart(el, cfg) {
       const t = t0 + (px - m.l) / (W - m.l - m.r) * (t1 - t0);
       rule.setAttribute('x1', px); rule.setAttribute('x2', px); rule.setAttribute('visibility', 'visible');
       let h = `<b>${esc(full(t))}</b>`;
-      if (bars) { const b = bars.find((b) => t >= b.t && t < b.t + 3 * H); if (b) h += `<div><span style="color:${kpCol(b.v)}">Kp ${esc(hhmm(b.t))}–${esc(hhmm(b.t + 3 * H))}:</span> ${esc(kpTxt(b.v))} (${f2(b.v)})${b.est ? ' <span class="m">' + esc(L.est) + '</span>' : ''}</div>`; }
+      if (bars) { const b = bars.find((b) => t >= b.t && t < b.t + 3 * H); if (b) h += `<div><span style="color:${kpCol(b.v)}">Kp ${esc(hhmm(b.t))}–${esc(hhmm(b.t + 3 * H))}:</span> ${esc(kpTxt(b.v))} (${f2(b.v)})${b.est ? ' <span class="m">' + esc(L.est) + '</span>' : ''}${b.v >= 5 ? ' · G' + Math.min(5, Math.floor(b.v + 1e-6) - 4) : ''}</div>`; }
       for (const se of ser) { const p = near(se.pts, t, se.tol || 40 * 60e3); h += `<div><span style="color:${se.color}">${esc(se.lab)}:</span> ${esc(p ? (se.f || f1)(p[1]) + (se.u ? ' ' + se.u : '') : '—')}</div>`; }
       tip.innerHTML = h; tip.hidden = false;
       const tw = tip.offsetWidth; tip.style.left = (px + 12 + tw > W ? px - tw - 12 : px + 12) + 'px'; tip.style.top = m.t + 'px';
@@ -407,7 +447,8 @@ function render() {
   const errTxt = ERR.length ? ` · <span class="err">${esc(L.fail)}: ${esc(ERR.join('; '))}</span>` : '';
   if (!D) { $('meta').innerHTML = esc(L.loading) + errTxt; return; }
   $('meta').innerHTML = `${esc(L.upd)}: ${esc(full(LOADED))} (${esc(tz === 'loc' ? L.loc : L.utc)}) · ${esc(L.src)} · ${esc(full(NOW - SPAN))} – ${esc(full(NOW))}` + errTxt;
-  renderScales(); renderTiles(); renderCharts(); renderTable();
+  renderScales(); renderTiles(); renderCharts(); renderForecast(); renderTable();
+  $('minor').checked = showMinor;
 }
 function renderScales() {
   const L = tr(), sc = D.sc;
@@ -457,6 +498,32 @@ function renderCharts() {
   keys('k-el', [['var(--c4)', L.e2]]);
   chart($('c-el'), {log: true, yMin: 0, yMax: 4, series: [{pts: D.e2, color: 'var(--c4)', lab: L.e2, f: fe, u: 'pfu', area: true, tol: 10 * 60e3, gap: 30 * 60e3}], thr: [{v: 1000, lab: '1000 pfu', color: '#f0a35a'}]});
 }
+function renderForecast() {
+  const L = tr(), en = lang === 'en';
+  keys('k-kpf', [['#2fbf71', 'Kp < 4'], ['#e0c050', '4'], ['#f0a35a', '5 (G1)'], ['#f07a3a', '6 (G2)'], ['#e8513a', '≥7 (G3+)']]);
+  if (D.kpf.length) chart($('c-kpf'), {bars: D.kpf, series: [], yMin: 0, yMax: 9, range: [D.kpf[0].t, D.kpf[D.kpf.length - 1].t + 3 * H], thr: [{v: 5, lab: 'G1', color: '#f0a35a', force: true}]});
+  else $('c-kpf').innerHTML = `<div class="nodata">${esc(en ? 'No forecast' : 'Нет прогноза')}</div>`;
+  const sc = D.sc || {}, sp = D.sp || {};
+  const days = ['1', '2', '3'].map((k, i) => ({o: sc[k], i: i + 1})).filter((x) => x.o && x.o.DateStamp);
+  const pc = (v) => v == null || v === '' ? '—' : esc(v) + '%';
+  const pcl = (v, a, b) => { const n = +v; return v == null || v === '' ? '' : n >= b ? 'hi3' : n >= a ? 'hi1' : ''; };
+  let h = `<table><thead><tr><th class="l">${en ? 'Day' : 'Сутки'}</th><th>${en ? 'Kp max' : 'Kp макс.'}</th><th>G</th><th title="${en ? 'C-class flare chance' : 'Вероятность вспышки класса C'}">C</th><th title="${en ? 'M-class flare chance' : 'Вероятность вспышки класса M'}">M</th><th title="${en ? 'X-class flare chance' : 'Вероятность вспышки класса X'}">X</th><th title="${en ? 'Proton event chance' : 'Вероятность протонного события'}">S1+</th></tr></thead><tbody>`;
+  for (const {o, i} of days) {
+    const d0 = Date.parse(o.DateStamp + 'T00:00:00Z'), bars = D.kpf.filter((k) => k.t >= d0 && k.t < d0 + 24 * H);
+    const km = bars.length ? Math.max(...bars.map((k) => k.v)) : null, g = +(o.G && o.G.Scale) || 0;
+    const dd = new Date(d0), lab = p2(dd.getUTCDate()) + '.' + p2(dd.getUTCMonth() + 1) + ' ' + L.d[dd.getUTCDay()];
+    h += `<tr><td class="l">${esc(lab)}</td><td class="${km == null ? '' : km >= 7 ? 'hi3' : km >= 5 ? 'hi2' : km >= 4 ? 'hi1' : ''}">${km == null ? '—' : esc(kpTxt(km))}</td>`
+      + `<td class="g" style="color:${scCol(g)}">G${g}</td><td>${pc(sp['c_class_' + i + '_day'])}</td>`
+      + `<td class="${pcl(o.R && o.R.MinorProb, 20, 50)}">${pc(o.R && o.R.MinorProb)}</td><td class="${pcl(o.R && o.R.MajorProb, 10, 30)}">${pc(o.R && o.R.MajorProb)}</td>`
+      + `<td class="${pcl(o.S && o.S.Prob, 10, 30)}">${pc(o.S && o.S.Prob)}</td></tr>`;
+  }
+  $('fc-tbl').innerHTML = days.length ? h + '</tbody></table>' : `<div class="nodata">${esc(en ? 'No forecast' : 'Нет прогноза')}</div>`;
+  $('fc-note').textContent = en ? 'C, M, X: chance of a flare of that class (M = R1–R2, X = R3+); S1+: chance of a ≥10 MeV proton event. From the NOAA SWPC 3-day forecast. Kp bars are NOAA predicted values; the current interval is included.'
+    : 'C, M, X — вероятность вспышки этого класса (M = R1–R2, X = R3+), S1+ — вероятность протонного события ≥10 МэВ. По 3-суточному прогнозу NOAA SWPC. Столбики Kp — прогноз NOAA, включая текущий интервал.';
+}
+const MINOR_ALERT = /^(ALTEF3|ALTTP\w*|ALT10\w*|ALTK04|WARK04|SUM10\w*|SUMX01)$/;
+const minorAlert = (a) => MINOR_ALERT.test(a.code) || /Radio Emission|10cm Radio Burst|K-index of 4|Electron 2MeV/i.test(a.title);
+const minorFlare = (f) => !/^[MX]/.test(f.c || '');
 function hourly() {
   const end = Math.floor(NOW / H) * H, rows = [];
   const agg = (pts, a, b, how) => { const v = pts.filter((p) => p[0] >= a && p[0] < b).map((p) => p[1]); if (!v.length) return null; return how === 'max' ? Math.max(...v) : how === 'min' ? Math.min(...v) : v.reduce((s, x) => s + x, 0) / v.length; };
@@ -470,14 +537,18 @@ function hourly() {
 }
 function renderTable() {
   const L = tr();
-  const in72 = D.al.filter((a) => a.t >= NOW - SPAN);
-  $('n-alerts').textContent = `(${in72.length})`; $('n-flares').textContent = `(${D.fl.length})`;
+  const all72 = D.al.filter((a) => a.t >= NOW - SPAN), in72 = showMinor ? all72 : all72.filter((a) => !minorAlert(a));
+  const fls = showMinor ? D.fl : D.fl.filter((f) => !minorFlare(f));
+  $('n-alerts').textContent = `(${in72.length})`; $('n-flares').textContent = `(${fls.length})`;
+  const hid = (n) => n > 0 ? (lang === 'en' ? ` Hidden as minor: ${n}.` : ` Скрыто незначительных: ${n}.`) : '';
   let h = '';
   if (tab === 'hours') {
     $('tab-note').textContent = L.hoursNote + ' ' + (lang === 'en' ? 'Times are hour starts' : 'Время — начало часа') + ` (${tz === 'loc' ? L.loc : L.utc}).`;
     const c = (cls, v) => `<td${cls ? ` class="${cls}"` : ''}>${v}</td>`;
     h = `<table><thead><tr><th class="l">${esc(L.time)}</th><th>Kp</th><th>Dst, ${esc(L.nT)}</th><th>${esc(L.xr)}</th><th>${esc(L.pr)}</th><th>${esc(L.el)}</th><th>${esc(L.vv)}</th><th>${esc(L.nn)}</th><th>${esc(L.btt)}</th><th>${esc(L.bzz)}</th></tr></thead><tbody>`;
-    for (const r of hourly()) {
+    const hrs = hourly(), sig = (r) => { const kv = r.kp ? r.kp.v : r.kpe; return (kv != null && kv >= 4) || (r.dst != null && r.dst <= -30) || (r.x != null && r.x >= 1e-5) || (r.p != null && r.p >= 10) || (r.e != null && r.e >= 1000) || (r.v != null && r.v >= 500) || (r.n != null && r.n >= 20) || (r.bt != null && r.bt >= 10) || (r.bz != null && r.bz <= -5); };
+    const shown = showMinor ? hrs : hrs.filter(sig);
+    for (const r of shown) {
       const kv = r.kp ? r.kp.v : r.kpe;
       h += `<tr><td class="l">${esc(full(r.t))}</td>`
         + c(kv == null ? '' : kv >= 7 ? 'hi3' : kv >= 5 ? 'hi2' : kv >= 4 ? 'hi1' : '', kv == null ? '—' : esc(kpTxt(kv)) + (r.kp ? '' : '*'))
@@ -490,17 +561,20 @@ function renderTable() {
         + c(r.bt == null ? '' : r.bt >= 20 ? 'hi2' : r.bt >= 10 ? 'hi1' : '', f1(r.bt))
         + c(r.bz == null ? '' : r.bz <= -20 ? 'hi3' : r.bz <= -10 ? 'hi2' : r.bz <= -5 ? 'hi1' : '', f1(r.bz)) + '</tr>';
     }
+    if (!shown.length) h += `<tr><td class="l" colspan="10">${lang === 'en' ? 'No hours above thresholds in 72 hours.' : 'За 72 часа превышений порогов не было.'}</td></tr>`;
     h += '</tbody></table>';
+    $('tab-note').textContent += hid(hrs.length - shown.length);
     $('tab-note').textContent += lang === 'en' ? ' * Kp not yet observed: maximum of the 1-minute estimate.' : ' * наблюдённого Kp ещё нет: максимум минутной оценки.';
   } else if (tab === 'alerts') {
-    const list = in72.length ? in72 : D.al.slice(0, 5);
-    $('tab-note').textContent = in72.length ? L.alertsNote : L.noAlerts;
+    const older = (showMinor ? D.al : D.al.filter((a) => !minorAlert(a))).filter((a) => a.t < NOW - SPAN);
+    const list = in72.length ? in72 : older.slice(0, 5);
+    $('tab-note').textContent = (in72.length ? L.alertsNote : L.noAlerts) + hid(all72.length - in72.length);
     h = `<table><thead><tr><th class="l">${esc(L.issued)}</th><th class="l">${esc(L.code)}</th><th class="l">${esc(L.message)}</th></tr></thead><tbody>`
       + list.map((a) => `<tr><td class="l">${esc(full(a.t))}</td><td class="l"><span class="code">${esc(a.code)}</span></td><td class="l msg"><details><summary>${esc(a.title)}</summary><pre>${esc(a.msg.trim())}</pre></details></td></tr>`).join('') + '</tbody></table>';
   } else {
-    $('tab-note').textContent = D.fl.length ? L.flaresNote : L.noFlares;
+    $('tab-note').textContent = (fls.length ? L.flaresNote : D.fl.length ? (lang === 'en' ? 'No M or X flares in 72 hours.' : 'Вспышек класса M и X за 72 часа не было.') : L.noFlares) + hid(D.fl.length - fls.length);
     h = `<table><thead><tr><th class="l">${esc(L.begin)}</th><th>${esc(L.max)}</th><th>${esc(L.end)}</th><th>${esc(L.cls)}</th><th>${esc(L.sat)}</th></tr></thead><tbody>`
-      + D.fl.map((f) => { const c = f.c || '—'; return `<tr><td class="l">${esc(full(f.b))}</td><td>${isFinite(f.m) ? esc(hhmm(f.m)) : '—'}</td><td>${isFinite(f.e) ? esc(hhmm(f.e)) : esc(L.going)}</td>`
+      + fls.map((f) => { const c = f.c || '—'; return `<tr><td class="l">${esc(full(f.b))}</td><td>${isFinite(f.m) ? esc(hhmm(f.m)) : '—'}</td><td>${isFinite(f.e) ? esc(hhmm(f.e)) : esc(L.going)}</td>`
         + `<td class="${/^X/.test(c) ? 'hi3' : /^M/.test(c) ? 'hi2' : ''}">${esc(c)}</td><td>GOES-${esc(f.sat ?? '')}</td></tr>`; }).join('') + '</tbody></table>';
   }
   $('tbl').innerHTML = h;
@@ -518,6 +592,8 @@ async function load() {
 for (const b of document.querySelectorAll('[data-lang]')) b.addEventListener('click', () => { lang = b.dataset.lang; setQ('lang', lang); render(); });
 for (const b of document.querySelectorAll('[data-tz]')) b.addEventListener('click', () => { tz = b.dataset.tz; setQ('tz', tz); render(); });
 for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('click', () => { tab = b.dataset.tab; render(); });
+$('minor').addEventListener('change', (e) => { showMinor = e.target.checked; LS('minor', showMinor ? '1' : '0'); render(); });
+for (const id of ['fold-fc', 'fold-tbl']) { const el = $(id); if (LS(id) === '0') el.open = false; el.addEventListener('toggle', () => { LS(id, el.open ? '1' : '0'); if (el.open) render(); }); }
 function setQ(k, v) { try { const u = new URL(location.href); u.searchParams.set(k, v); history.replaceState(null, '', u); } catch (e) {} }
 render();
 load();
