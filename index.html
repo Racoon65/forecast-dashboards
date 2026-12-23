@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Дашборды прогнозов и осадков</title>
+<title>Дашборды погоды, осадков и космической погоды</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%A6%3C/text%3E%3C/svg%3E">
 <style>
 :root { color-scheme: dark; }
@@ -43,7 +43,7 @@ a.card:hover .chev { opacity: 1; }
 <body>
 <main>
   <div class="top">
-    <h1><span data-l="ru">Дашборды прогнозов и осадков</span><span data-l="en" lang="en">Forecast and precipitation dashboards</span></h1>
+    <h1><span data-l="ru">Дашборды погоды, осадков и космической погоды</span><span data-l="en" lang="en">Weather, precipitation and space weather dashboards</span></h1>
     <div class="seg" role="group" aria-label="Язык / Language"><button type="button" data-lang="ru" aria-pressed="true">RU</button><button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button></div>
   </div>
   <p data-l="ru">Прогнозы обновляются блокнотами Colab после каждого запуска, текущая и космическая погода — автоматически каждые 5 минут.</p>
@@ -100,7 +100,7 @@ a.card:hover .chev { opacity: 1; }
   const apply = () => {
     document.documentElement.classList.toggle('en', lang === 'en');
     document.documentElement.lang = lang;
-    document.title = lang === 'en' ? 'Forecast and precipitation dashboards' : 'Дашборды прогнозов и осадков';
+    document.title = lang === 'en' ? 'Weather, precipitation and space weather dashboards' : 'Дашборды погоды, осадков и космической погоды';
     for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
     /* ссылки открывают дашборд на выбранном языке */
     for (const a of document.querySelectorAll('a.card')) a.href = a.dataset.href + (lang === 'en' ? '?lang=en' : '');
